@@ -12,7 +12,6 @@ import {
 } from './auth';
 import { slugify } from './metadata';
 import { dbFilePath } from './paths';
-import { SEED_PEOPLE, SEED_TITLES } from './seed-data';
 import type {
   CatalogStats,
   ListDetail,
@@ -209,88 +208,16 @@ function migrate(db: DatabaseSync) {
     }
   };
 
-  runOnce('2026_12_05_initial_catalog_seed', () => {
-    const ts = '2026-10-01T12:00:00.000Z';
-
-    // Seed factual directors, performers, and historical/studio titles only (zero dummy users/reviews/lists)
-    const insPerson = db.prepare(
-      `INSERT OR IGNORE INTO people (id, slug, name, primary_role, era, bio, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    );
-    const personIdByName = new Map<string, string>();
-    for (const p of SEED_PEOPLE) {
-      const pid = makeId('per');
-      insPerson.run(pid, p.slug, p.name, p.primaryRole, p.era, p.bio, ts);
-      const actual = db.prepare('SELECT id FROM people WHERE slug = ?').get(p.slug) as { id: string };
-      personIdByName.set(p.name.toLowerCase(), actual.id);
-    }
-
-    const ensurePerson = (name: string, role: PersonRole, year: number): string => {
-      const trimmed = name.trim();
-      const key = trimmed.toLowerCase();
-      const existing = personIdByName.get(key);
-      if (existing) return existing;
-      const slug = slugify(trimmed);
-      const bySlug = db.prepare('SELECT id FROM people WHERE slug = ?').get(slug) as { id: string } | undefined;
-      if (bySlug) {
-        personIdByName.set(key, bySlug.id);
-        return bySlug.id;
-      }
-      const pid = makeId('per');
-      const decade = `${Math.floor(year / 10) * 10}s`;
-      insPerson.run(pid, slug, trimmed, role, decade, '', ts);
-      personIdByName.set(key, pid);
-      return pid;
-    };
-
-    const insTitle = db.prepare(
-      `INSERT OR IGNORE INTO titles (
-        id, slug, title, year, format, runtime_min, studio, director, country, language,
-        synopsis, awards, catalog_code, tags_json, performers_json, created_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
-    );
-    const insCredit = db.prepare(
-      `INSERT OR IGNORE INTO title_credits (title_id, person_id, role) VALUES (?, ?, ?)`,
-    );
-
-    for (const t of SEED_TITLES) {
-      const tid = makeId('ttl');
-      insTitle.run(
-        tid,
-        t.slug,
-        t.title,
-        t.year,
-        t.format,
-        t.runtimeMin,
-        t.studio,
-        t.director,
-        t.country,
-        t.language,
-        t.synopsis,
-        t.awards,
-        t.catalogCode,
-        JSON.stringify(t.tags),
-        JSON.stringify(t.performers),
-        ts,
-        ts,
-      );
-      const actual = db.prepare('SELECT id FROM titles WHERE slug = ?').get(t.slug) as { id: string };
-
-      if (t.director) {
-        const dirId = ensurePerson(t.director, 'director', t.year);
-        insCredit.run(actual.id, dirId, 'director');
-      }
-      for (const perf of t.performers) {
-        const perfId = ensurePerson(perf, 'performer', t.year);
-        insCredit.run(actual.id, perfId, 'performer');
-      }
-    }
-  });
-
   // Remove any previously seeded placeholder curator accounts, reviews, and starter lists on live DBs
   runOnce('2026_12_05_purge_seed_fake_activity', () => {
     db.prepare(`UPDATE titles SET created_by = NULL WHERE created_by IN ('usr_archivist', 'usr_celluloid', 'usr_midnight')`).run();
     db.prepare(`DELETE FROM users WHERE id IN ('usr_archivist', 'usr_celluloid', 'usr_midnight')`).run();
+  });
+
+  // Remove any hardcoded pre-seeded catalog titles/people so the catalog contains only real user-imported or submitted entries
+  runOnce('2026_12_05_purge_hardcoded_seed_catalog', () => {
+    db.prepare(`DELETE FROM titles WHERE created_by IS NULL`).run();
+    db.prepare(`DELETE FROM people WHERE id NOT IN (SELECT DISTINCT person_id FROM title_credits)`).run();
   });
 }
 

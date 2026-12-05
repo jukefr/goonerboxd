@@ -69,33 +69,48 @@ export default async function PeoplePage({
             </button>
           </form>
 
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Primary role</th>
-                <th>Era</th>
-                <th>Credits</th>
-                <th>Avg rating</th>
-              </tr>
-            </thead>
-            <tbody>
-              {people.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <Link className="data-table__title" href={`/people/${p.slug}`}>
-                      {p.name}
-                    </Link>
-                    {p.bio && <p className="muted">{p.bio}</p>}
-                  </td>
-                  <td>{p.primaryRole}</td>
-                  <td className="num">{p.era || 'Archive'}</td>
-                  <td className="num">{p.creditCount}</td>
-                  <td className="num">{formatAvgRating(p.avgRating)}</td>
+          {people.length === 0 ? (
+            <div className="panel">
+              <h2>No credited people yet</h2>
+              <p className="muted">
+                Director and performer filmographies are generated automatically whenever members import or submit
+                titles.
+              </p>
+              <div className="inline-row">
+                <Link className="btn btn--primary" href="/submit">
+                  Import or submit the first title
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Primary role</th>
+                  <th>Era</th>
+                  <th>Credits</th>
+                  <th>Avg rating</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {people.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <Link className="data-table__title" href={`/people/${p.slug}`}>
+                        {p.name}
+                      </Link>
+                      {p.bio && <p className="muted">{p.bio}</p>}
+                    </td>
+                    <td>{p.primaryRole}</td>
+                    <td className="num">{p.era || 'Archive'}</td>
+                    <td className="num">{p.creditCount}</td>
+                    <td className="num">{formatAvgRating(p.avgRating)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </section>
     </>

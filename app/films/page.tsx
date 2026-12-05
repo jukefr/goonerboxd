@@ -112,30 +112,36 @@ export default async function FilmsPage({
             </div>
           </form>
 
-          <div className="tag-row" aria-label="Filter by tag">
-            {facets.tags.slice(0, 14).map((t) => (
-              <Link
-                key={t}
-                href={tag === t ? '/films' : `/films?tag=${encodeURIComponent(t)}`}
-                className={`tag-link${tag === t ? ' btn--active' : ''}`}
-              >
-                {t}
-              </Link>
-            ))}
-          </div>
+          {facets.tags.length > 0 && (
+            <div className="tag-row" aria-label="Filter by tag">
+              {facets.tags.slice(0, 14).map((t) => (
+                <Link
+                  key={t}
+                  href={tag === t ? '/films' : `/films?tag=${encodeURIComponent(t)}`}
+                  className={`tag-link${tag === t ? ' btn--active' : ''}`}
+                >
+                  {t}
+                </Link>
+              ))}
+            </div>
+          )}
 
           {titles.length === 0 ? (
             <div className="panel">
-              <h2>No matching catalog entries</h2>
+              <h2>{hasFilters ? 'No matching catalog entries' : 'The catalog is empty'}</h2>
               <p className="muted">
-                No title matched your current filters. Clear filters or contribute this release to the archive.
+                {hasFilters
+                  ? 'No title matched your current filters. Clear filters or contribute this release to the archive.'
+                  : 'No pre-filled seed entries are loaded. Import a real film from Wikidata or submit one manually.'}
               </p>
               <div className="inline-row">
-                <Link className="btn btn--quiet" href="/films">
-                  Clear all filters
-                </Link>
+                {hasFilters && (
+                  <Link className="btn btn--quiet" href="/films">
+                    Clear all filters
+                  </Link>
+                )}
                 <Link className="btn" href="/submit">
-                  Submit missing title
+                  Import from Wikidata or submit
                 </Link>
               </div>
             </div>

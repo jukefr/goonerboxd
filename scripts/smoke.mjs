@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Post-build smoke test. Starts the production Next server against an isolated
- * throwaway SQLite directory and verifies every page, metadata tag, and API workflow.
+ * empty SQLite directory and verifies every page, metadata tag, and API workflow.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -71,12 +71,23 @@ server.stderr.on('data', (c) => {
 try {
   await waitForServer();
 
+  // Verify completely empty initial DB (zero fake/pre-seeded rows)
+  const health = await (await fetch(`${BASE}/api/health`)).json();
+  assert(
+    'health starts cleanly with zero pre-seeded records',
+    health.ok === true &&
+      health.titles === 0 &&
+      health.people === 0 &&
+      health.logs === 0 &&
+      health.lists === 0 &&
+      health.members === 0,
+    JSON.stringify(health),
+  );
+
   await checkPage('/', 'Adult cinema, cataloged and logged.');
   await checkPage('/films', 'Film &amp; scene catalog');
-  await checkPage('/films/cafe-flesh', 'Cafe Flesh');
   await checkPage('/lists', 'Curated lists');
   await checkPage('/people', 'Performers &amp; directors');
-  await checkPage('/people/radley-metzger', 'Radley Metzger');
   await checkPage('/diary', 'Watch diary');
   await checkPage('/submit', 'Submit a catalog entry');
   await checkPage('/account', 'Pseudonymous account');
@@ -87,22 +98,19 @@ try {
   const sitemapRes = await fetch(`${BASE}/sitemap.xml`);
   const sitemapXml = await sitemapRes.text();
   assert(
-    'sitemap.xml lists core routes and films',
-    sitemapRes.status === 200 && sitemapXml.includes('/films/cafe-flesh') && sitemapXml.includes('/people/radley-metzger'),
+    'sitemap.xml lists core routes',
+    sitemapRes.status === 200 && sitemapXml.includes('/films') && sitemapXml.includes('/submit'),
     `status ${sitemapRes.status}`,
   );
 
   const ogRes = await fetch(`${BASE}/opengraph-image`);
-  assert('opengraph-image renders PNG', ogRes.status === 200 && (ogRes.headers.get('content-type') ?? '').includes('image/png'), `status ${ogRes.status}`);
-
-  const health = await (await fetch(`${BASE}/api/health`)).json();
   assert(
-    'health reports ok with real titles and zero dummy users/reviews/lists',
-    health.ok === true && health.titles === 28 && health.members === 0 && health.logs === 0 && health.lists === 0,
-    JSON.stringify(health),
+    'opengraph-image renders PNG',
+    ogRes.status === 200 && (ogRes.headers.get('content-type') ?? '').includes('image/png'),
+    `status ${ogRes.status}`,
   );
 
-  // Full authenticated lifecycle
+  // Full authenticated lifecycle: register -> submit title -> verify film & person page -> watchlist -> log -> export -> report -> delete account
   const regRes = await fetch(`${BASE}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -115,17 +123,42 @@ try {
   });
   const setCookie = regRes.headers.get('set-cookie') ?? '';
   const cookieHeader = setCookie.split(';')[0];
-  assert('register returns 201 and session cookie', regRes.status === 201 && cookieHeader.startsWith('goonerboxd_session='), `status ${regRes.status}`);
+  assert(
+    'register returns 201 and session cookie',
+    regRes.status === 201 && cookieHeader.startsWith('goonerboxd_session='),
+    `status ${regRes.status}`,
+  );
 
-  const cafeRes = await fetch(`${BASE}/api/titles/cafe-flesh`);
-  const cafeJson = await cafeRes.json();
-  const cafeId = cafeJson.title?.id;
-  assert('GET /api/titles/cafe-flesh returns title', Boolean(cafeId), JSON.stringify(cafeJson));
+  const subRes = await fetch(`${BASE}/api/titles`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: cookieHeader },
+    body: JSON.stringify({
+      title: 'Cafe Flesh',
+      year: 1982,
+      format: 'feature',
+      runtimeMin: 74,
+      studio: 'VCA Pictures',
+      director: 'Stephen Sayadian',
+      country: 'United States',
+      language: 'English',
+      performers: ['Michelle Bauer'],
+      tags: ['sci-fi', '35mm'],
+      synopsis: 'Post-apocalyptic punk cabaret feature with chiaroscuro lighting and electronic score.',
+      confirmAdultConsenting: true,
+    }),
+  });
+  const subJson = await subRes.json();
+  const titleId = subJson.title?.id;
+  const titleSlug = subJson.title?.slug;
+  assert('POST /api/titles publishes entry', subRes.status === 201 && Boolean(titleId), JSON.stringify(subJson));
+
+  await checkPage(`/films/${titleSlug}`, 'Cafe Flesh');
+  await checkPage('/people/stephen-sayadian', 'Stephen Sayadian');
 
   const wlRes = await fetch(`${BASE}/api/watchlist`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: cookieHeader },
-    body: JSON.stringify({ titleId: cafeId }),
+    body: JSON.stringify({ titleId }),
   });
   const wlJson = await wlRes.json();
   assert('POST /api/watchlist adds title', wlRes.status === 200 && wlJson.inWatchlist === true, JSON.stringify(wlJson));
@@ -134,7 +167,7 @@ try {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: cookieHeader },
     body: JSON.stringify({
-      titleId: cafeId,
+      titleId,
       watchedOn: '2026-12-04',
       rating: 9,
       liked: true,
@@ -143,18 +176,26 @@ try {
     }),
   });
   const logJson = await logRes.json();
-  assert('POST /api/logs records half-star review', logRes.status === 201 && logJson.log?.rating === 9, JSON.stringify(logJson));
+  assert(
+    'POST /api/logs records half-star review',
+    logRes.status === 201 && logJson.log?.rating === 9,
+    JSON.stringify(logJson),
+  );
 
   const exportCsvRes = await fetch(`${BASE}/api/export?format=csv`, { headers: { cookie: cookieHeader } });
   const csvText = await exportCsvRes.text();
-  assert('GET /api/export?format=csv includes logged title', exportCsvRes.status === 200 && csvText.includes('Cafe Flesh'), csvText.slice(0, 120));
+  assert(
+    'GET /api/export?format=csv includes logged title',
+    exportCsvRes.status === 200 && csvText.includes('Cafe Flesh'),
+    csvText.slice(0, 120),
+  );
 
   const reportRes = await fetch(`${BASE}/api/reports`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: cookieHeader },
     body: JSON.stringify({
       targetType: 'title',
-      targetId: cafeId,
+      targetId: titleId,
       reason: 'metadata',
       details: 'Smoke test metadata report check.',
     }),

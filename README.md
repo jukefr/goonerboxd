@@ -21,14 +21,14 @@ bun install
 bun run dev
 ```
 
-Open `http://127.0.0.1:3000`. On first boot, the app creates `data/goonerboxd.db` and seeds 28 historical and studio titles with linked director and performer filmographies, starting with zero dummy users, ratings, reviews, or lists.
+Open `http://127.0.0.1:3000`. On first boot, the app creates an empty `data/goonerboxd.db` with zero pre-filled dummy entries. Use `/submit` to import real film records live from Wikidata or add titles manually.
 
 ## What it does
 
 - Logs dated screenings, rewatches, half-star ratings (0.5 to 5.0), likes, spoiler-curtained reviews, and watchlists against SQLite.
 - Keeps accounts pseudonymous with handle and salted scrypt passphrase sign-up, zero email collection, private profile locks, and a Shift+D Discreet Mode toggle.
 - Hosts zero explicit imagery or video, rendering uniform typographic 35mm archive plates alongside 10-bucket rating histograms and RTA self-rating metadata.
-- Supports community catalog submissions, ranked or unranked lists, anti-NCII and DMCA reporting, and one-click JSON or CSV export plus permanent account deletion.
+- Imports real film metadata on demand from Wikidata (no API key required) and supports manual submissions, ranked or unranked lists, anti-NCII and DMCA reporting, and one-click JSON or CSV export plus permanent account deletion.
 
 ## Verification
 

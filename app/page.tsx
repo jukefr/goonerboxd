@@ -18,10 +18,9 @@ export const metadata = pageMetadata({
 export default async function HomePage() {
   const viewer = await getCurrentUser();
   const stats = getCatalogStats();
+  const allRecent = listTitles({ sort: 'newest', limit: 8 });
   const topRated = listTitles({ sort: 'rated', limit: 8 });
-  const goldenAge = listTitles({ decade: '1970', sort: 'rated', limit: 8 });
-  const eighties = listTitles({ decade: '1980', sort: 'rated', limit: 8 });
-  const modernIndie = listTitles({ sort: 'newest', limit: 8 });
+  const popular = listTitles({ sort: 'popular', limit: 8 });
   const recentReviews = listLogs({ viewerId: viewer?.id, onlyReviews: true, limit: 5 });
   const curatedLists = listCuratedLists({ viewerId: viewer?.id, limit: 4 });
 
@@ -36,8 +35,8 @@ export default async function HomePage() {
               Rate in half stars, keep a private watch diary, build lists.
             </p>
             <div className="hero-actions">
-              <Link className="btn btn--primary" href="/films">
-                Browse catalog
+              <Link className="btn btn--primary" href={stats.titles > 0 ? '/films' : '/submit'}>
+                {stats.titles > 0 ? 'Browse catalog' : 'Import or submit title'}
               </Link>
               <Link className="btn" href={viewer ? `/u/${viewer.handle}` : '/account'}>
                 {viewer ? 'Open diary' : 'Create account'}
@@ -52,18 +51,32 @@ export default async function HomePage() {
           <div className="section-head">
             <h2>Catalog plates</h2>
             <p>
-              <Link href="/films">Browse all {stats.titles} entries</Link>
+              <Link href="/films">Browse catalog ({stats.titles})</Link>
             </p>
           </div>
 
-          <HomeCatalogSwitcher
-            tabs={[
-              { id: 'top', label: 'Catalog index', items: topRated },
-              { id: 'seventies', label: '1970s Golden Age', items: goldenAge },
-              { id: 'eighties', label: '1980s Cult & Noir', items: eighties },
-              { id: 'modern', label: 'Recent & Indie', items: modernIndie },
-            ]}
-          />
+          {allRecent.length === 0 ? (
+            <div className="panel">
+              <p className="lead">No titles cataloged yet.</p>
+              <p className="muted">
+                Goonerboxd ships with zero pre-filled dummy entries. Import a real film directly from Wikidata or submit
+                an entry manually to start the index.
+              </p>
+              <div className="inline-row">
+                <Link className="btn btn--quiet" href="/submit">
+                  Import from Wikidata or submit manually
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <HomeCatalogSwitcher
+              tabs={[
+                { id: 'newest', label: 'Recently added', items: allRecent },
+                { id: 'rated', label: 'Highest rated', items: topRated },
+                { id: 'popular', label: 'Most logged', items: popular },
+              ]}
+            />
+          )}
         </div>
       </section>
 
@@ -80,12 +93,11 @@ export default async function HomePage() {
             <div className="panel">
               <p className="lead">No reviews logged yet.</p>
               <p className="muted">
-                Every rating and review on Goonerboxd comes from real members. Open any title in the catalog to write
-                the first entry.
+                Every rating and review comes from real members. Add a title and save the first diary entry.
               </p>
               <div className="inline-row">
-                <Link className="btn btn--quiet" href="/films">
-                  Pick a title to review
+                <Link className="btn btn--quiet" href={stats.titles > 0 ? '/films' : '/submit'}>
+                  {stats.titles > 0 ? 'Pick a title to review' : 'Add the first title'}
                 </Link>
               </div>
             </div>
@@ -112,7 +124,7 @@ export default async function HomePage() {
             <div className="panel">
               <p className="lead">No public lists published yet.</p>
               <p className="muted">
-                Start a ranked canon, studio guide, or private watch queue with a pseudonymous handle.
+                Create a pseudonymous handle to publish ranked canons, studio guides, or private watch queues.
               </p>
               <div className="inline-row">
                 <Link className="btn btn--quiet" href="/lists">
@@ -191,7 +203,7 @@ export default async function HomePage() {
             </p>
             <div className="hero-actions">
               <Link className="btn" href={viewer ? '/submit' : '/account'}>
-                {viewer ? 'Submit a missing title' : 'Open a handle'}
+                {viewer ? 'Submit a title' : 'Open a handle'}
               </Link>
               <Link className="btn btn--quiet" href="/privacy">
                 Read privacy rules

@@ -33,6 +33,7 @@ import {
   updateUserProfile,
 } from './db';
 import { formatAvgRating, formatRuntime, formatStars, slugify } from './metadata';
+import { parseWikidataEntities } from './wikidata';
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'goonerboxd-test-'));
 
@@ -44,7 +45,7 @@ afterAll(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-describe('metadata helpers', () => {
+describe('metadata and wikidata helpers', () => {
   test('formats half-star ratings, averages, runtimes, and slugs cleanly', () => {
     expect(formatStars(9)).toBe('4.5');
     expect(formatStars(8)).toBe('4.0');
@@ -54,39 +55,48 @@ describe('metadata helpers', () => {
     expect(formatRuntime(45)).toBe('45 min');
     expect(slugify('Café Flesh (1982)')).toBe('cafe-flesh-1982');
   });
+
+  test('parses Wikidata film claims into structured candidates', () => {
+    const parsed = parseWikidataEntities(
+      {
+        Q1025603: {
+          id: 'Q1025603',
+          labels: { en: { value: 'Cafe Flesh' } },
+          descriptions: { en: { value: '1982 film by Stephen Sayadian' } },
+          claims: {
+            P31: [{ mainsnak: { datavalue: { value: { id: 'Q11424' } } } }],
+            P577: [{ mainsnak: { datavalue: { value: { time: '+1982-01-01T00:00:00Z' } } } }],
+            P57: [{ mainsnak: { datavalue: { value: { id: 'Q1' } } } }],
+            P272: [{ mainsnak: { datavalue: { value: { id: 'Q2' } } } }],
+            P2047: [{ mainsnak: { datavalue: { value: { amount: '+74' } } } }],
+            P161: [{ mainsnak: { datavalue: { value: { id: 'Q3' } } } }],
+          },
+        },
+      },
+      ['Q1025603'],
+      { Q1: 'Stephen Sayadian', Q2: 'VCA Pictures', Q3: 'Michelle Bauer' },
+    );
+    expect(parsed.length).toBe(1);
+    expect(parsed[0]!.year).toBe(1982);
+    expect(parsed[0]!.director).toBe('Stephen Sayadian');
+    expect(parsed[0]!.studio).toBe('VCA Pictures');
+    expect(parsed[0]!.runtimeMin).toBe(74);
+    expect(parsed[0]!.performers).toEqual(['Michelle Bauer']);
+  });
 });
 
-describe('seeded catalog and core workflows', () => {
-  test('seeds factual historical and contemporary titles and credits with zero dummy users, reviews, or lists', () => {
+describe('clean empty database and full user lifecycle', () => {
+  test('starts with zero pre-seeded titles, people, users, reviews, or lists', () => {
     const stats = getCatalogStats();
-    expect(stats.titles).toBe(28);
-    expect(stats.lists).toBe(0);
+    expect(stats.titles).toBe(0);
+    expect(stats.people).toBe(0);
+    expect(stats.logs).toBe(0);
     expect(stats.reviews).toBe(0);
+    expect(stats.lists).toBe(0);
     expect(stats.members).toBe(0);
-    expect(stats.people).toBeGreaterThanOrEqual(30);
-
-    const cafe = getTitleBySlug('cafe-flesh');
-    expect(cafe).not.toBeNull();
-    expect(cafe!.year).toBe(1982);
-    expect(cafe!.avgRating).toBeNull();
-
-    const metzger = getPersonBySlug('radley-metzger');
-    expect(metzger).not.toBeNull();
-    expect(metzger!.credits.length).toBeGreaterThanOrEqual(2);
   });
 
-  test('filters titles by query, format, decade, and tag', () => {
-    const scifi = listTitles({ tag: 'sci-fi' });
-    expect(scifi.some((t) => t.slug === 'cafe-flesh')).toBe(true);
-    const anthology = listTitles({ format: 'anthology' });
-    expect(anthology.some((t) => t.slug === 'xconfessions-vol-1')).toBe(true);
-    const seventies = listTitles({ decade: '1970' });
-    expect(seventies.every((t) => t.year >= 1970 && t.year <= 1979)).toBe(true);
-    const search = listTitles({ q: 'Metzger' });
-    expect(search.length).toBeGreaterThanOrEqual(2);
-  });
-
-  test('registers pseudonymous account, logs ratings/reviews, toggles watchlist, manages lists, exports, and deletes', () => {
+  test('registers account, adds titles, auto-links credits, logs reviews, manages lists, exports, and deletes', () => {
     const reg = registerUser({
       handle: 'cinephile_test',
       passphrase: 'correct-horse-battery',
@@ -94,10 +104,7 @@ describe('seeded catalog and core workflows', () => {
     });
     expect(reg.error).toBeUndefined();
     expect(reg.user?.handle).toBe('cinephile_test');
-    expect(reg.token).toBeTruthy();
-
-    const authed = getUserBySessionToken(reg.token);
-    expect(authed?.id).toBe(reg.user!.id);
+    expect(getUserBySessionToken(reg.token)?.id).toBe(reg.user!.id);
 
     const badLogin = loginUser({ handle: 'cinephile_test', passphrase: 'wrong-password' });
     expect(badLogin.error).toBeTruthy();
@@ -106,12 +113,56 @@ describe('seeded catalog and core workflows', () => {
     expect(goodLogin.user?.id).toBe(reg.user!.id);
     deleteSession(goodLogin.token);
 
+    // Submit two titles and verify automatic person & credit linking + filters
+    const t1 = createTitle({
+      title: 'Cafe Flesh',
+      year: 1982,
+      format: 'feature',
+      runtimeMin: 74,
+      studio: 'VCA Pictures',
+      director: 'Stephen Sayadian',
+      country: 'United States',
+      language: 'English',
+      synopsis: 'Post-apocalyptic punk cabaret feature with chiaroscuro lighting and Mitchell Froom score.',
+      awards: 'XRCO Hall of Fame',
+      tags: ['eighties', 'sci-fi', '35mm'],
+      performers: ['Michelle Bauer', 'Andrew Nichols'],
+      userId: reg.user!.id,
+    });
+    expect(t1.error).toBeUndefined();
+    expect(t1.title?.slug).toBe('cafe-flesh-1982');
+
+    const t2 = createTitle({
+      title: 'Drive',
+      year: 2019,
+      format: 'feature',
+      runtimeMin: 156,
+      studio: 'Deeper',
+      director: 'Kayden Kross',
+      country: 'United States',
+      language: 'English',
+      synopsis: 'Neo-noir desert road drama exploring fame and creative burnout across desert highways.',
+      awards: 'AVN Movie of the Year',
+      tags: ['2010s', 'noir'],
+      performers: ['Maitland Ward', 'Angela White'],
+      userId: reg.user!.id,
+    });
+    expect(t2.error).toBeUndefined();
+
+    expect(listTitles({ tag: 'sci-fi' }).length).toBe(1);
+    expect(listTitles({ decade: '1980' }).length).toBe(1);
+    expect(listPeople({ q: 'Stephen Sayadian' }).length).toBe(1);
+    const dirProfile = getPersonBySlug('stephen-sayadian');
+    expect(dirProfile?.credits.length).toBe(1);
+
+    const cafe = getTitleBySlug(t1.title!.slug)!;
+    const drive = getTitleBySlug(t2.title!.slug)!;
+
     // Watchlist add & check
-    const cafe = getTitleBySlug('cafe-flesh')!;
     const wl1 = toggleWatchlist(reg.user!.id, cafe.id);
     expect(wl1?.inWatchlist).toBe(true);
 
-    // Log a review + half-star rating (auto-removes from watchlist)
+    // Log half-star review (auto-clears watchlist)
     const logged = createLog({
       userId: reg.user!.id,
       titleId: cafe.id,
@@ -126,17 +177,14 @@ describe('seeded catalog and core workflows', () => {
     expect(logged.error).toBeUndefined();
     expect(logged.log?.rating).toBe(9);
 
-    // Like review
     const liked = toggleReviewLike(logged.log!.id, reg.user!.id);
     expect(liked?.liked).toBe(true);
     expect(liked?.likeCount).toBe(1);
 
-    // Histogram reflects 4.5 star bucket (halfStars=9)
     const hist = getRatingHistogram(cafe.id);
-    const bucket9 = hist.find((b) => b.halfStars === 9);
-    expect(bucket9!.count).toBe(1);
+    expect(hist.find((b) => b.halfStars === 9)!.count).toBe(1);
 
-    // Create custom list, add & remove item
+    // Lists
     const createdList = createList({
       userId: reg.user!.id,
       title: 'Midnight Repertory Picks',
@@ -147,58 +195,36 @@ describe('seeded catalog and core workflows', () => {
     });
     expect(createdList.list?.items.length).toBe(1);
 
-    const drive = getTitleBySlug('drive-2019')!;
-    const addRes = addTitleToList({
-      listSlug: createdList.list!.slug,
-      userId: reg.user!.id,
-      titleId: drive.id,
-      note: 'Anamorphic desert neo-noir.',
-    });
-    expect(addRes.ok).toBe(true);
+    expect(
+      addTitleToList({
+        listSlug: createdList.list!.slug,
+        userId: reg.user!.id,
+        titleId: drive.id,
+        note: 'Anamorphic desert neo-noir.',
+      }).ok,
+    ).toBe(true);
     expect(getListBySlug(createdList.list!.slug, reg.user!.id)?.items.length).toBe(2);
 
-    const remRes = removeTitleFromList(createdList.list!.slug, reg.user!.id, drive.id);
-    expect(remRes.ok).toBe(true);
+    expect(removeTitleFromList(createdList.list!.slug, reg.user!.id, drive.id).ok).toBe(true);
     expect(getListBySlug(createdList.list!.slug, reg.user!.id)?.items.length).toBe(1);
-
-    // Submit a new community title & auto-link credits
-    const submitted = createTitle({
-      title: 'Velvet Projection',
-      year: 2025,
-      format: 'indie',
-      runtimeMin: 78,
-      studio: 'Archive Test Pictures',
-      director: 'Elena Vance',
-      country: 'France',
-      language: 'French',
-      synopsis: 'Independent nocturnal portrait of a Paris repertory cinema projectionist cataloging lost 35mm reels.',
-      awards: 'Festival Selection',
-      tags: ['indie', 'paris'],
-      performers: ['Clara Moreau'],
-      userId: reg.user!.id,
-    });
-    expect(submitted.error).toBeUndefined();
-    expect(submitted.title?.slug).toBe('velvet-projection-2025');
-    expect(listPeople({ q: 'Elena Vance' }).length).toBe(1);
 
     // Report filing
     const rep = createReport({
       targetType: 'title',
-      targetId: submitted.title!.id,
+      targetId: cafe.id,
       reason: 'metadata',
-      details: 'Year should be double checked against studio release ledger.',
+      details: 'Year check against studio release archive.',
       reporterUserId: reg.user!.id,
     });
     expect(rep.id).toBeTruthy();
 
-    // Update profile & check privacy lock
+    // Profile privacy & favorites
     updateUserProfile(reg.user!.id, {
       bio: 'Tracking 35mm cinema.',
       favorites: [cafe.id],
       isPrivate: true,
     });
-    const lockedView = getUserProfileBundle('cinephile_test', null);
-    expect(lockedView?.isPrivateLocked).toBe(true);
+    expect(getUserProfileBundle('cinephile_test', null)?.isPrivateLocked).toBe(true);
     const ownerView = getUserProfileBundle('cinephile_test', reg.user!.id);
     expect(ownerView?.isPrivateLocked).toBe(false);
     if (ownerView && !ownerView.isPrivateLocked) {
@@ -206,13 +232,12 @@ describe('seeded catalog and core workflows', () => {
     }
 
     // Export JSON + CSV
-    const jsonExport = exportUserData(reg.user!.id);
-    expect(jsonExport?.diary.length).toBe(1);
+    expect(exportUserData(reg.user!.id)?.diary.length).toBe(1);
     const csvExport = exportUserDiaryCsv(reg.user!.id);
     expect(csvExport).toContain('Cafe Flesh');
     expect(csvExport).toContain('4.5');
 
-    // Cleanup via deleteLog + deleteUserAccount
+    // Cleanup
     expect(deleteLog(logged.log!.id, reg.user!.id)).toBe(true);
     expect(listLogs({ userId: reg.user!.id, viewerId: reg.user!.id, includePrivate: true }).length).toBe(0);
     deleteUserAccount(reg.user!.id);
