@@ -38,6 +38,11 @@ async function checkPage(route, expectedText) {
   const html = await res.text();
   assert(`${route} returns 200`, res.status === 200, `status ${res.status}`);
   assert(`${route} has a title`, /<title>[^<]{4,}<\/title>/.test(html), 'missing title');
+  assert(
+    `${route} has non-empty meta description`,
+    /<meta\s+name="description"\s+content="[^"]{10,}"/.test(html),
+    'missing or empty meta description',
+  );
   assert(`${route} includes RTA meta`, html.includes('RTA-5042-1996-1400-1577-RTA'), 'missing RTA meta');
   const h1Count = (html.match(/<h1[\s>]/g) ?? []).length;
   assert(`${route} has exactly one h1`, h1Count === 1, `found ${h1Count} h1 tags`);

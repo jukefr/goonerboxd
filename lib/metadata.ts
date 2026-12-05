@@ -10,10 +10,11 @@ export function pageMetadata(opts: {
   const cleanPath = opts.path === '/' ? '/' : opts.path.replace(/\/$/, '');
   const canonical = `${site.domain}${cleanPath === '/' ? '/' : cleanPath}`;
   const ogImage = `${site.domain}/opengraph-image`;
+  const description = opts.description.trim() || site.description;
 
   return {
     title: opts.title,
-    description: opts.description,
+    description,
     alternates: {
       canonical,
       languages: {
@@ -26,7 +27,7 @@ export function pageMetadata(opts: {
       : { index: true, follow: true },
     openGraph: {
       title: opts.title,
-      description: opts.description,
+      description,
       url: canonical,
       siteName: site.name,
       type: 'website',
@@ -43,7 +44,7 @@ export function pageMetadata(opts: {
     twitter: {
       card: 'summary_large_image',
       title: opts.title,
-      description: opts.description,
+      description,
       images: [ogImage],
     },
     other: {

@@ -30,7 +30,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
   return pageMetadata({
     title: `${title.title} (${title.year})`,
-    description: title.synopsis,
+    description:
+      title.synopsis.trim() ||
+      `${title.title} (${title.year}) on ${title.sourceHost || title.studio || 'Goonerboxd'}. Half-star ratings, watch logs, and takes.`,
     path: `/films/${title.slug}`,
   });
 }
