@@ -51,26 +51,37 @@ test('interactive age notice and boss key toggle cleanly', async ({ page }) => {
   await expect(page.locator('.wordmark').first()).toHaveText('Goonerboxd');
 });
 
-test('full burner signup, title submission, half-star take, creator page, and deletion flow', async ({
+test('full burner signup via submit prefill return, half-star take, creator page, and deletion flow', async ({
   page,
 }) => {
   const uniqueHandle = `e2e_${Date.now().toString(36).slice(-6)}`;
+  const uniqueKey = `phe2e${Date.now().toString(36).slice(-6)}`;
+  const prefillParams = new URLSearchParams({
+    url: `https://fr.pornhub.com/view_video.php?viewkey=${uniqueKey}&utm_source=test`,
+    title: 'Late Night Studio Session',
+    creator: 'NightChannel',
+    performers: 'Creator Alpha',
+    runtime: '18',
+    tags: 'pov, verified',
+  });
 
-  await page.goto('/account', { waitUntil: 'load' });
+  // Start logged out on /submit with bookmarklet prefill params -> sign up -> return to /submit with fields intact
+  await page.goto(`/submit?${prefillParams.toString()}`, { waitUntil: 'load' });
+  await page.getByRole('button', { name: '1-click bookmarklet' }).click();
+  await expect(page.getByRole('link', { name: '+ Log on Goonerboxd' })).toBeVisible();
+  await assertNoAxeViolations(page);
+
+  await page.getByRole('link', { name: 'Make a burner or sign in' }).click();
+  await expect(page).toHaveURL(/\/account\?next=/);
   await page.getByLabel(/Burner handle/i).fill(uniqueHandle);
   await page.getByLabel(/Passphrase/i).fill('e2e-test-passphrase-2026');
   await page.getByRole('checkbox', { name: /at least 18/i }).check();
   await page.getByRole('button', { name: 'Create burner account' }).click();
-  await expect(page.getByRole('heading', { name: new RegExp(`@${uniqueHandle}`) })).toBeVisible();
 
-  // Submit an online clip link (no synopsis needed when link is attached)
-  const uniqueKey = `phe2e${Date.now().toString(36).slice(-6)}`;
-  await page.goto('/submit', { waitUntil: 'load' });
-  await page.getByLabel(/Direct link/i).fill(`https://fr.pornhub.com/view_video.php?viewkey=${uniqueKey}&utm_source=test`);
-  await page.getByLabel('Title', { exact: true }).fill('Late Night Studio Session');
-  await page.getByLabel(/Channel, uploader, or director/i).fill('NightChannel');
-  await page.getByLabel(/Creators \/ cast/i).fill('Creator Alpha');
-  await page.getByLabel(/Tags/i).fill('pov, verified');
+  // Returned straight back to /submit with prefilled title, channel, and link
+  await expect(page).toHaveURL(/\/submit\?/);
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Late Night Studio Session');
+  await expect(page.getByLabel(/Channel, uploader, or director/i)).toHaveValue('NightChannel');
   await page.getByRole('checkbox', { name: /legal, consenting 18\+/i }).check();
   await page.getByRole('button', { name: 'Drop into stash' }).click();
 

@@ -11,6 +11,14 @@ export interface NormalizedSourceUrl {
   slugTitle: string;
 }
 
+export type MetadataFetchStatus =
+  | 'ok'
+  | 'slug_only'
+  | 'geo_blocked'
+  | 'bot_blocked'
+  | 'unavailable'
+  | 'skipped';
+
 export interface ExtractedUrlMetadata {
   title: string;
   description: string;
@@ -21,6 +29,8 @@ export interface ExtractedUrlMetadata {
   year: number | null;
   tags: string[];
   fetched: boolean;
+  fetchStatus: MetadataFetchStatus;
+  note: string;
 }
 
 const TRACKING_PARAMS = new Set([
@@ -47,10 +57,54 @@ const TRACKING_PARAMS = new Set([
   'affiliate',
 ]);
 
+const GENERIC_PLATFORM_TITLES = new Set([
+  'pornhub',
+  'pornhub.com',
+  'redtube',
+  'redtube.com',
+  'youporn',
+  'youporn.com',
+  'xvideos',
+  'xvideos.com',
+  'xhamster',
+  'xhamster.com',
+  'spankbang',
+  'spankbang.com',
+  'eporner',
+  'eporner.com',
+  'xnxx',
+  'xnxx.com',
+  'manyvids',
+  'manyvids.com',
+  'clips4sale',
+  'clips4sale.com',
+  'embed player',
+  'home',
+  'homepage',
+]);
+
+const BLOCKED_OR_GATE_TITLE_RE =
+  /^(age\s+verification|verify\s+your\s+age|confirm\s+your\s+age|free\s+porn\s+videos|free\s+xxx\s+videos|just\s+a\s+moment|attention\s+required|access\s+denied|page\s+not\s+found|video\s+not\s+found|403\b|404\b|503\b|sign\s+in|log\s+in|embed\s+player|restricted\s+content|content\s+unavailable|video\s+unavailable|blocked|are\s+you\s+18)/i;
+
+const BLOCKED_PATH_RE =
+  /^\/($|age[-_]?verif|verify[-_]?age|geo[-_]?block|blocked|restricted|unavailable|login|sign[-_]?in|consent|notice)/i;
+
+const GEO_HTML_MARKER_RE =
+  /pageKeyStat\s*=\s*["']sfw_homepage["']|<title[^>]*>[^<]*age\s+verification[^<]*<\/title>|class=["'][^"']*age-verification|this\s+video\s+is\s+unavailable|not\s+available\s+in\s+your\s+(country|region|location)/i;
+
+const BOT_HTML_MARKER_RE =
+  /cf-browser-verification|challenge-platform|__cf_chl_|just\s+a\s+moment\.\.\.|attention\s+required!\s*\|\s*cloudflare/i;
+
 function humanizeSlug(slug: string): string {
-  const cleaned = decodeURIComponent(slug)
+  let decoded = slug;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {
+    decoded = slug;
+  }
+  const cleaned = decoded
     .replace(/\.[a-z0-9]{2,5}$/i, '')
-    .replace(/[-_]+/g, ' ')
+    .replace(/[-_+]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   if (!cleaned || /^\d+$/.test(cleaned)) return '';
@@ -83,7 +137,14 @@ export function isPrivateOrReservedIp(ip: string): boolean {
   if (net.isIPv6(ip)) {
     const low = ip.toLowerCase();
     if (low === '::1' || low === '::') return true;
-    if (low.startsWith('fc') || low.startsWith('fd') || low.startsWith('fe8') || low.startsWith('fe9') || low.startsWith('fea') || low.startsWith('feb')) {
+    if (
+      low.startsWith('fc') ||
+      low.startsWith('fd') ||
+      low.startsWith('fe8') ||
+      low.startsWith('fe9') ||
+      low.startsWith('fea') ||
+      low.startsWith('feb')
+    ) {
       return true;
     }
     if (low.startsWith('::ffff:')) {
@@ -360,19 +421,29 @@ function decodeHtmlEntities(s: string): string {
   return s
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#39;|&apos;|&#x27;/gi, "'")
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&#(\d+);/g, (_, n) => {
+      const code = Number(n);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+    })
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-function cleanPageTitle(raw: string, platformName: string): string {
+export function cleanPageTitle(raw: string, platformName: string): string {
   let t = decodeHtmlEntities(raw);
   // Strip common site suffix patterns (" - Pornhub.com", " - XVIDEOS.COM", " | xHamster", etc.)
   t = t
-    .replace(/\s*[-|:]\s*(pornhub(?:\.com)?|xvideos(?:\.com)?|xhamster(?:\.com)?|spankbang(?:\.com)?|eporner(?:\.com)?|redtube(?:\.com)?|youporn(?:\.com)?|xnxx(?:\.com)?|manyvids(?:\.com)?|clips4sale(?:\.com)?).*$/i, '')
+    .replace(
+      /\s*[-|:]\s*(pornhub(?:\.com)?|xvideos(?:\.com)?|xhamster(?:\.com)?|spankbang(?:\.com)?|eporner(?:\.com)?|redtube(?:\.com)?|youporn(?:\.com)?|xnxx(?:\.com)?|manyvids(?:\.com)?|clips4sale(?:\.com)?).*$/i,
+      '',
+    )
     .trim();
   if (platformName && t.toLowerCase().endsWith(` - ${platformName.toLowerCase()}`)) {
     t = t.slice(0, -(platformName.length + 3)).trim();
@@ -380,14 +451,62 @@ function cleanPageTitle(raw: string, platformName: string): string {
   return t.slice(0, 140);
 }
 
+export function isBlockedOrGenericTitle(title: string, norm: NormalizedSourceUrl): boolean {
+  const clean = title.trim().toLowerCase();
+  if (!clean || clean.length < 2) return true;
+  if (GENERIC_PLATFORM_TITLES.has(clean)) return true;
+  if (clean === norm.platformName.toLowerCase() || clean === norm.sourceHost.toLowerCase()) return true;
+  if (BLOCKED_OR_GATE_TITLE_RE.test(clean)) return true;
+  return false;
+}
+
 function parseIsoDurationMinutes(iso: string): number {
   const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i);
-  if (!m) return 0;
+  if (!m) {
+    const asNum = Number(iso);
+    if (Number.isFinite(asNum) && asNum > 0) return Math.max(1, Math.round(asNum / 60));
+    return 0;
+  }
   const h = Number(m[1] ?? 0);
   const mins = Number(m[2] ?? 0);
   const secs = Number(m[3] ?? 0);
   const totalSec = h * 3600 + mins * 60 + secs;
   return totalSec > 0 ? Math.max(1, Math.round(totalSec / 60)) : 0;
+}
+
+function flattenJsonLdItems(parsed: unknown): Array<Record<string, unknown>> {
+  const out: Array<Record<string, unknown>> = [];
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    out.push(obj);
+    if (Array.isArray(obj['@graph'])) {
+      for (const item of obj['@graph']) visit(item);
+    }
+  };
+  visit(parsed);
+  return out;
+}
+
+export function buildStatusNote(norm: NormalizedSourceUrl, status: MetadataFetchStatus): string {
+  switch (status) {
+    case 'ok':
+      return `Clean link (${norm.canonicalKey}). Metadata autofilled from ${norm.sourceHost}.`;
+    case 'slug_only':
+      return `Clean link (${norm.canonicalKey}). ${norm.platformName} blocked our server fetch, so the title was pulled from the URL slug. Check it and drop it.`;
+    case 'geo_blocked':
+      return `Clean link (${norm.canonicalKey}). ${norm.platformName} redirects or age-gates requests from our French server, so server autofill cannot read the title. Type or paste the title below, or use the 1-click browser bookmarklet.`;
+    case 'bot_blocked':
+      return `Clean link (${norm.canonicalKey}). ${norm.platformName} blocked automated server fetches. Type or paste the title below, or use the 1-click browser bookmarklet.`;
+    case 'unavailable':
+      return `Clean link (${norm.canonicalKey}). Could not read page metadata from ${norm.sourceHost}. Type or paste the title below and drop it.`;
+    case 'skipped':
+      return `Clean link (${norm.canonicalKey}). Dedup ID locked in.`;
+  }
 }
 
 export function parseHtmlMetadata(html: string, norm: NormalizedSourceUrl): ExtractedUrlMetadata {
@@ -399,22 +518,60 @@ export function parseHtmlMetadata(html: string, norm: NormalizedSourceUrl): Extr
   const performers: string[] = [];
   const tags: string[] = [];
 
-  // 1. JSON-LD VideoObject parsing (very common on major video sites)
+  // Detect geo-block, age-gate, or Cloudflare bot challenge HTML before extracting anything
+  if (BOT_HTML_MARKER_RE.test(html)) {
+    const status: MetadataFetchStatus = norm.slugTitle ? 'slug_only' : 'bot_blocked';
+    return {
+      title: norm.slugTitle,
+      description: '',
+      studio: norm.platformName,
+      creator: '',
+      performers: [],
+      runtimeMin: 0,
+      year: null,
+      tags: [],
+      fetched: false,
+      fetchStatus: status,
+      note: buildStatusNote(norm, status),
+    };
+  }
+
+  if (GEO_HTML_MARKER_RE.test(html)) {
+    const status: MetadataFetchStatus = norm.slugTitle ? 'slug_only' : 'geo_blocked';
+    return {
+      title: norm.slugTitle,
+      description: '',
+      studio: norm.platformName,
+      creator: '',
+      performers: [],
+      runtimeMin: 0,
+      year: null,
+      tags: [],
+      fetched: false,
+      fetchStatus: status,
+      note: buildStatusNote(norm, status),
+    };
+  }
+
+  // 1. JSON-LD VideoObject parsing (supports both flat objects and @graph arrays)
   const ldMatches = html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
   for (const match of ldMatches) {
     try {
-      const parsed = JSON.parse(match[1] ?? '') as Record<string, unknown> | Array<Record<string, unknown>>;
-      const items = Array.isArray(parsed) ? parsed : [parsed];
+      const parsed = JSON.parse(match[1] ?? '') as unknown;
+      const items = flattenJsonLdItems(parsed);
       for (const obj of items) {
-        if (!obj || typeof obj !== 'object') continue;
-        const typeStr = String(obj['@type'] ?? '').toLowerCase();
+        const typeRaw = obj['@type'];
+        const typeStr = Array.isArray(typeRaw) ? typeRaw.join(' ').toLowerCase() : String(typeRaw ?? '').toLowerCase();
         if (!typeStr.includes('video') && !typeStr.includes('movie')) continue;
-        if (!title && typeof obj.name === 'string') title = cleanPageTitle(obj.name, norm.platformName);
+        if (!title && typeof obj.name === 'string') {
+          const candidate = cleanPageTitle(obj.name, norm.platformName);
+          if (!isBlockedOrGenericTitle(candidate, norm)) title = candidate;
+        }
         if (!description && typeof obj.description === 'string') {
           description = decodeHtmlEntities(obj.description).slice(0, 300);
         }
-        if (!runtimeMin && typeof obj.duration === 'string') {
-          runtimeMin = parseIsoDurationMinutes(obj.duration);
+        if (!runtimeMin && (typeof obj.duration === 'string' || typeof obj.duration === 'number')) {
+          runtimeMin = parseIsoDurationMinutes(String(obj.duration));
         }
         if (!year && typeof obj.uploadDate === 'string') {
           const ym = obj.uploadDate.match(/^(\d{4})/);
@@ -431,6 +588,11 @@ export function parseHtmlMetadata(html: string, norm: NormalizedSourceUrl): Extr
             const c = kw.trim().toLowerCase();
             if (c && c.length <= 28) tags.push(c);
           }
+        } else if (Array.isArray(obj.keywords)) {
+          for (const kw of obj.keywords) {
+            const c = String(kw ?? '').trim().toLowerCase();
+            if (c && c.length <= 28) tags.push(c);
+          }
         }
         if (Array.isArray(obj.actor)) {
           for (const a of obj.actor) {
@@ -444,7 +606,7 @@ export function parseHtmlMetadata(html: string, norm: NormalizedSourceUrl): Extr
     }
   }
 
-  // 2. Meta tags fallback (og:title, meta description, video:duration)
+  // 2. Meta tags fallback (og:title, twitter:title, meta description, video:duration)
   const metaContent = (attr: string, name: string): string => {
     const re1 = new RegExp(`<meta[^>]+${attr}=["']${name}["'][^>]+content=["']([^"']+)["']`, 'i');
     const re2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+${attr}=["']${name}["']`, 'i');
@@ -454,26 +616,52 @@ export function parseHtmlMetadata(html: string, norm: NormalizedSourceUrl): Extr
 
   if (!title) {
     const og = metaContent('property', 'og:title') || metaContent('name', 'twitter:title');
-    if (og) title = cleanPageTitle(og, norm.platformName);
+    if (og) {
+      const candidate = cleanPageTitle(og, norm.platformName);
+      if (!isBlockedOrGenericTitle(candidate, norm)) title = candidate;
+    }
   }
   if (!title) {
     const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
-    if (titleTag) title = cleanPageTitle(titleTag, norm.platformName);
+    if (titleTag) {
+      const candidate = cleanPageTitle(titleTag, norm.platformName);
+      if (!isBlockedOrGenericTitle(candidate, norm)) title = candidate;
+    }
   }
+
+  const fetched = Boolean(title);
   if (!title && norm.slugTitle) {
     title = norm.slugTitle;
   }
 
-  if (!description) {
-    description = (metaContent('property', 'og:description') || metaContent('name', 'description')).slice(0, 300);
-  }
+  if (fetched) {
+    if (!description) {
+      description = (metaContent('property', 'og:description') || metaContent('name', 'description')).slice(0, 300);
+    }
 
-  if (!runtimeMin) {
-    const durSec = Number(metaContent('property', 'video:duration'));
-    if (Number.isFinite(durSec) && durSec > 0) {
-      runtimeMin = Math.max(1, Math.round(durSec / 60));
+    if (!runtimeMin) {
+      const durSec = Number(metaContent('property', 'video:duration'));
+      if (Number.isFinite(durSec) && durSec > 0) {
+        runtimeMin = Math.max(1, Math.round(durSec / 60));
+      }
+    }
+
+    if (tags.length === 0) {
+      const kw = metaContent('name', 'keywords');
+      if (kw) {
+        for (const item of kw.split(',')) {
+          const c = item.trim().toLowerCase();
+          if (c && c.length >= 2 && c.length <= 28) tags.push(c);
+        }
+      }
     }
   }
+
+  const fetchStatus: MetadataFetchStatus = fetched
+    ? 'ok'
+    : norm.slugTitle
+      ? 'slug_only'
+      : 'unavailable';
 
   return {
     title,
@@ -484,48 +672,103 @@ export function parseHtmlMetadata(html: string, norm: NormalizedSourceUrl): Extr
     runtimeMin,
     year,
     tags: [...new Set(tags)].slice(0, 8),
-    fetched: Boolean(title),
+    fetched,
+    fetchStatus,
+    note: buildStatusNote(norm, fetchStatus),
   };
 }
 
+async function resolvePublicHostOrFail(hostname: string): Promise<boolean> {
+  try {
+    const records = await dns.lookup(hostname, { all: true });
+    return records.length > 0 && !records.some((r) => isPrivateOrReservedIp(r.address));
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchUrlMetadataSafe(norm: NormalizedSourceUrl): Promise<ExtractedUrlMetadata> {
-  const fallback: ExtractedUrlMetadata = {
-    title: norm.slugTitle,
-    description: '',
-    studio: norm.platformName,
-    creator: '',
-    performers: [],
-    runtimeMin: 0,
-    year: new Date().getFullYear(),
-    tags: [],
-    fetched: false,
+  const makeFallback = (status: MetadataFetchStatus): ExtractedUrlMetadata => {
+    const effectiveStatus: MetadataFetchStatus =
+      status !== 'ok' && status !== 'skipped' && norm.slugTitle ? 'slug_only' : status;
+    return {
+      title: norm.slugTitle,
+      description: '',
+      studio: norm.platformName,
+      creator: '',
+      performers: [],
+      runtimeMin: 0,
+      year: new Date().getFullYear(),
+      tags: [],
+      fetched: false,
+      fetchStatus: effectiveStatus,
+      note: buildStatusNote(norm, effectiveStatus),
+    };
   };
 
   try {
-    const target = new URL(norm.canonicalUrl);
-    const records = await dns.lookup(target.hostname, { all: true });
-    if (records.length === 0 || records.some((r) => isPrivateOrReservedIp(r.address))) {
-      return fallback;
+    let currentUrl = new URL(norm.canonicalUrl);
+    const requestedHasSpecificPath = Boolean(norm.videoId) || (currentUrl.pathname !== '/' && currentUrl.pathname !== '');
+    let res: Response | null = null;
+
+    // Manually walk up to 3 redirects so we validate every hop against private IPs
+    // and immediately catch geo-redirects that bounce video URLs back to "/" or an age gate.
+    for (let hop = 0; hop < 4; hop++) {
+      if (currentUrl.protocol !== 'https:' && currentUrl.protocol !== 'http:') {
+        return makeFallback('unavailable');
+      }
+      const isPublic = await resolvePublicHostOrFail(currentUrl.hostname);
+      if (!isPublic) return makeFallback('unavailable');
+
+      res = await fetch(currentUrl.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(5000),
+        headers: {
+          'user-agent': 'Mozilla/5.0 (compatible; GoonerboxdBot/0.1; +https://porn.juke.fr)',
+          accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+          'accept-language': 'en-US,en;q=0.9',
+        },
+      });
+
+      if (res.status >= 300 && res.status < 400) {
+        const phRedirect = res.headers.get('ph-redirect');
+        const loc = res.headers.get('location');
+        if (!loc) return makeFallback(phRedirect ? 'geo_blocked' : 'unavailable');
+        let nextUrl: URL;
+        try {
+          nextUrl = new URL(loc, currentUrl);
+        } catch {
+          return makeFallback('unavailable');
+        }
+        // Detect video URL redirected to homepage or age-gate/geo-block path
+        if (
+          phRedirect ||
+          (requestedHasSpecificPath && BLOCKED_PATH_RE.test(nextUrl.pathname) && !nextUrl.searchParams.has('viewkey'))
+        ) {
+          return makeFallback('geo_blocked');
+        }
+        currentUrl = nextUrl;
+        continue;
+      }
+
+      break;
     }
 
-    const res = await fetch(norm.canonicalUrl, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: AbortSignal.timeout(5000),
-      headers: {
-        'user-agent': 'Mozilla/5.0 (compatible; GoonerboxdBot/0.1; +https://porn.juke.fr)',
-        accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
-        'accept-language': 'en-US,en;q=0.9',
-      },
-    });
+    if (!res) return makeFallback('unavailable');
+    if (res.status === 403 || res.status === 429 || res.status === 503) {
+      return makeFallback('bot_blocked');
+    }
+    if (res.status === 404 || res.status === 410 || !res.ok) {
+      return makeFallback('unavailable');
+    }
 
-    if (!res.ok) return fallback;
     const ct = res.headers.get('content-type') ?? '';
-    if (!ct.toLowerCase().includes('text/html')) return fallback;
+    if (!ct.toLowerCase().includes('text/html')) return makeFallback('unavailable');
 
     // Cap response body read to 256 KB
     const reader = res.body?.getReader();
-    if (!reader) return fallback;
+    if (!reader) return makeFallback('unavailable');
     const chunks: Uint8Array[] = [];
     let total = 0;
     const MAX_BYTES = 262_144;
@@ -543,6 +786,7 @@ export async function fetchUrlMetadataSafe(norm: NormalizedSourceUrl): Promise<E
 
     const html = new TextDecoder('utf-8', { fatal: false }).decode(Buffer.concat(chunks));
     const parsed = parseHtmlMetadata(html, norm);
+    const fallback = makeFallback(parsed.fetchStatus);
     return {
       ...fallback,
       ...parsed,
@@ -550,6 +794,6 @@ export async function fetchUrlMetadataSafe(norm: NormalizedSourceUrl): Promise<E
       year: parsed.year ?? fallback.year,
     };
   } catch {
-    return fallback;
+    return makeFallback('unavailable');
   }
 }

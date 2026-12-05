@@ -9,9 +9,11 @@ import type { TitleWithStats, UserPublic } from '@/lib/types';
 export function AccountDesk({
   initialUser,
   catalogTitles,
+  nextPath = '',
 }: {
   initialUser: UserPublic | null;
   catalogTitles: TitleWithStats[];
+  nextPath?: string;
 }) {
   const router = useRouter();
   const [user, setUser] = useState<UserPublic | null>(initialUser);
@@ -57,6 +59,11 @@ export function AccountDesk({
         setEditBio(data.user.bio);
         setEditPrivate(data.user.isPrivate);
         setEditFavorites(data.user.favorites);
+        if (nextPath) {
+          router.push(nextPath);
+          router.refresh();
+          return;
+        }
         router.refresh();
       }
     } catch {

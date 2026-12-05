@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getTitleByCanonicalKey } from '@/lib/db';
-import { fetchUrlMetadataSafe, normalizeSourceUrl } from '@/lib/url-normalize';
+import { buildStatusNote, fetchUrlMetadataSafe, normalizeSourceUrl } from '@/lib/url-normalize';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +39,8 @@ export async function POST(req: Request) {
         year: new Date().getFullYear(),
         tags: [],
         fetched: false,
+        fetchStatus: 'skipped' as const,
+        note: buildStatusNote(normalized, 'skipped'),
       }
     : await fetchUrlMetadataSafe(normalized);
 

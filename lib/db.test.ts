@@ -32,8 +32,9 @@ import {
   toggleWatchlist,
   updateUserProfile,
 } from './db';
+import { buildSubmitBookmarklet, sanitizeNextPath } from './bookmarklet';
 import { formatAvgRating, formatRuntime, formatStars, slugify } from './metadata';
-import { isPrivateOrReservedIp, normalizeSourceUrl, parseHtmlMetadata } from './url-normalize';
+import { isBlockedOrGenericTitle, isPrivateOrReservedIp, normalizeSourceUrl, parseHtmlMetadata } from './url-normalize';
 import { parseWikidataEntities } from './wikidata';
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'goonerboxd-test-'));
@@ -82,12 +83,46 @@ describe('metadata and wikidata helpers', () => {
     expect(isPrivateOrReservedIp('::1')).toBe(true);
     expect(isPrivateOrReservedIp('1.1.1.1')).toBe(false);
 
-    const html = `<html><head><title>Neon Studio Session - Pornhub.com</title><script type="application/ld+json">{"@type":"VideoObject","name":"Neon Studio Session","duration":"PT18M30S","uploadDate":"2026-03-14","author":{"name":"StudioChannel"}}</script></head></html>`;
+    const html = `<html><head><title>Neon Studio Session - Pornhub.com</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoObject","name":"Neon&#x27;s Studio Session","duration":"PT18M30S","uploadDate":"2026-03-14","author":{"name":"StudioChannel"}}]}</script></head></html>`;
     const meta = parseHtmlMetadata(html, ph1.normalized!);
-    expect(meta.title).toBe('Neon Studio Session');
+    expect(meta.title).toBe("Neon's Studio Session");
     expect(meta.runtimeMin).toBe(19);
     expect(meta.year).toBe(2026);
     expect(meta.creator).toBe('StudioChannel');
+    expect(meta.fetched).toBe(true);
+    expect(meta.fetchStatus).toBe('ok');
+
+    // Geo-blocked Pornhub French SFW homepage must NEVER autofill "Pornhub" as the title
+    const phGeoHtml = `<html><head><title>Pornhub</title><script>var pageKeyStat = "sfw_homepage";</script></head><body>Pornhub</body></html>`;
+    const phGeo = parseHtmlMetadata(phGeoHtml, ph1.normalized!);
+    expect(phGeo.fetched).toBe(false);
+    expect(phGeo.title).toBe('');
+    expect(phGeo.fetchStatus).toBe('geo_blocked');
+    expect(isBlockedOrGenericTitle('Pornhub', ph1.normalized!)).toBe(true);
+    expect(isBlockedOrGenericTitle('Age verification', ph1.normalized!)).toBe(true);
+
+    // Age-gated Eporner page falls back cleanly to the URL slug title instead of "Age verification"
+    const ep = normalizeSourceUrl('https://www.eporner.com/video-abc1234/late-night-rehearsal/')!;
+    const epGateHtml = `<html><head><title>Age verification - Eporner</title></head><body>Age verification</body></html>`;
+    const epGate = parseHtmlMetadata(epGateHtml, ep.normalized!);
+    expect(epGate.fetched).toBe(false);
+    expect(epGate.fetchStatus).toBe('slug_only');
+    expect(epGate.title).toBe('Late Night Rehearsal');
+
+    // Cloudflare challenge HTML must report bot_blocked and never autofill "Just a moment..."
+    const cfHtml = `<html><head><title>Just a moment...</title></head><body class="challenge-platform"></body></html>`;
+    const cfMeta = parseHtmlMetadata(cfHtml, ph1.normalized!);
+    expect(cfMeta.fetched).toBe(false);
+    expect(cfMeta.title).toBe('');
+    expect(cfMeta.fetchStatus).toBe('bot_blocked');
+
+    // Bookmarklet builder and nextPath sanitizer
+    const bm = buildSubmitBookmarklet('https://porn.juke.fr');
+    expect(bm.startsWith('javascript:')).toBe(true);
+    expect(() => new Function(bm.slice('javascript:'.length))).not.toThrow();
+    expect(sanitizeNextPath('/submit?url=https%3A%2F%2Fpornhub.com')).toBe('/submit?url=https%3A%2F%2Fpornhub.com');
+    expect(sanitizeNextPath('//evil.example/phish')).toBe('');
+    expect(sanitizeNextPath('https://evil.example/phish')).toBe('');
   });
 
   test('parses Wikidata film claims into structured candidates', () => {

@@ -4,37 +4,61 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
+import { buildSubmitBookmarklet } from '@/lib/bookmarklet';
 import { formatAvgRating } from '@/lib/metadata';
 import type { TitleFormat, TitleWithStats, UserPublic } from '@/lib/types';
-import type { ExtractedUrlMetadata, NormalizedSourceUrl } from '@/lib/url-normalize';
+import type { ExtractedUrlMetadata, MetadataFetchStatus, NormalizedSourceUrl } from '@/lib/url-normalize';
 import type { WikidataFilmCandidate } from '@/lib/wikidata';
+import { site } from '@/site.config';
+
+export interface SubmitPrefill {
+  url?: string;
+  title?: string;
+  studio?: string;
+  creator?: string;
+  performers?: string;
+  runtime?: string;
+  year?: string;
+  tags?: string;
+}
 
 export function SubmitTitleForm({
   user,
-  initialUrl = '',
+  initialPrefill,
 }: {
   user: UserPublic | null;
-  initialUrl?: string;
+  initialPrefill?: SubmitPrefill;
 }) {
   const router = useRouter();
   const didAutoLookup = useRef(false);
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const bookmarkletLinkRef = useRef<HTMLAnchorElement | null>(null);
+
+  const initialUrl = initialPrefill?.url ?? '';
+  const initialTitle = initialPrefill?.title ?? '';
 
   // Link-first lookup state
   const [sourceUrl, setSourceUrl] = useState(initialUrl);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupMsg, setLookupMsg] = useState('');
+  const [fetchStatus, setFetchStatus] = useState<MetadataFetchStatus | null>(null);
   const [lookupNorm, setLookupNorm] = useState<NormalizedSourceUrl | null>(null);
   const [duplicate, setDuplicate] = useState<TitleWithStats | null>(null);
 
+  // Browser bookmarklet helper (closed by default to keep initial DOM free of javascript: hrefs)
+  const [bmOpen, setBmOpen] = useState(false);
+  const [bmCopied, setBmCopied] = useState(false);
+  const [origin, setOrigin] = useState<string>(site.domain);
+
   // Entry fields
-  const [title, setTitle] = useState('');
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [title, setTitle] = useState(initialTitle);
+  const [year, setYear] = useState(initialPrefill?.year || String(new Date().getFullYear()));
   const [format, setFormat] = useState<TitleFormat>('scene');
-  const [runtimeMin, setRuntimeMin] = useState('');
-  const [studio, setStudio] = useState('');
-  const [director, setDirector] = useState('');
-  const [performers, setPerformers] = useState('');
-  const [tags, setTags] = useState('');
+  const [runtimeMin, setRuntimeMin] = useState(initialPrefill?.runtime ?? '');
+  const [studio, setStudio] = useState(initialPrefill?.studio ?? '');
+  const [director, setDirector] = useState(initialPrefill?.creator ?? '');
+  const [performers, setPerformers] = useState(initialPrefill?.performers ?? '');
+  const [tags, setTags] = useState(initialPrefill?.tags ?? '');
   const [synopsis, setSynopsis] = useState('');
   const [confirmAdultConsenting, setConfirmAdultConsenting] = useState(false);
   const [error, setError] = useState('');
@@ -47,18 +71,37 @@ export function SubmitTitleForm({
   const [wdBusy, setWdBusy] = useState(false);
   const [wdMsg, setWdMsg] = useState('');
 
-  async function runLinkLookup(raw: string) {
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.origin) {
+      setOrigin(window.location.origin);
+    }
+  }, []);
+
+  const bookmarkletCode = buildSubmitBookmarklet(origin);
+
+  useEffect(() => {
+    if (bmOpen && bookmarkletLinkRef.current) {
+      bookmarkletLinkRef.current.setAttribute('href', bookmarkletCode);
+    }
+  }, [bmOpen, bookmarkletCode]);
+
+  async function runLinkLookup(raw: string, opts?: { skipFetch?: boolean; preserveExistingTitle?: boolean }) {
     const clean = raw.trim();
     if (!clean) return;
+    const skipFetch = opts?.skipFetch === true;
+    const preserveTitle = opts?.preserveExistingTitle === true;
+
     setLookupBusy(true);
     setLookupMsg('');
+    setFetchStatus(null);
     setDuplicate(null);
     setError('');
+
     try {
       const res = await fetch('/api/lookup-url', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ url: clean }),
+        body: JSON.stringify({ url: clean, skipFetch }),
       });
       const data = (await res.json()) as {
         status?: 'duplicate' | 'new';
@@ -81,19 +124,37 @@ export function SubmitTitleForm({
         return;
       }
       if (data.metadata) {
-        if (data.metadata.title) setTitle(data.metadata.title);
-        if (data.metadata.studio) setStudio(data.metadata.studio);
-        if (data.metadata.creator) setDirector(data.metadata.creator);
-        if (data.metadata.performers.length > 0) setPerformers(data.metadata.performers.join(', '));
-        if (data.metadata.runtimeMin > 0) setRuntimeMin(String(data.metadata.runtimeMin));
-        if (data.metadata.year) setYear(String(data.metadata.year));
-        if (data.metadata.tags.length > 0) setTags(data.metadata.tags.join(', '));
-        if (data.metadata.description) setSynopsis(data.metadata.description);
-        setLookupMsg(
-          data.metadata.fetched
-            ? `Clean link (${data.normalized?.canonicalKey}). Metadata autofilled from ${data.normalized?.sourceHost}.`
-            : `Clean link (${data.normalized?.canonicalKey}). Site blocked auto-scrape, so fill the title below and drop it.`,
-        );
+        setFetchStatus(data.metadata.fetchStatus);
+        if (data.metadata.studio) {
+          setStudio((prev) => (preserveTitle && prev ? prev : data.metadata!.studio));
+        }
+
+        if (preserveTitle) {
+          setLookupMsg(
+            `Clean link (${data.normalized?.canonicalKey}). Details loaded from your browser tab, ready to drop.`,
+          );
+          return;
+        }
+
+        if (data.metadata.fetched) {
+          if (data.metadata.title) setTitle(data.metadata.title);
+          if (data.metadata.creator) setDirector(data.metadata.creator);
+          if (data.metadata.performers.length > 0) setPerformers(data.metadata.performers.join(', '));
+          if (data.metadata.runtimeMin > 0) setRuntimeMin(String(data.metadata.runtimeMin));
+          if (data.metadata.year) setYear(String(data.metadata.year));
+          if (data.metadata.tags.length > 0) setTags(data.metadata.tags.join(', '));
+          if (data.metadata.description) setSynopsis(data.metadata.description);
+        } else if (data.metadata.fetchStatus === 'slug_only' && data.metadata.title) {
+          setTitle(data.metadata.title);
+        } else {
+          // Clear stale title if a brand new lookup got geo-blocked or unavailable
+          setTitle('');
+          if (titleInputRef.current) {
+            titleInputRef.current.focus();
+          }
+        }
+
+        setLookupMsg(data.metadata.note);
       }
     } catch {
       setLookupMsg('Network error checking link. You can still paste the link and fill the title below.');
@@ -105,9 +166,36 @@ export function SubmitTitleForm({
   useEffect(() => {
     if (initialUrl && !didAutoLookup.current) {
       didAutoLookup.current = true;
-      void runLinkLookup(initialUrl);
+      void runLinkLookup(initialUrl, {
+        skipFetch: Boolean(initialTitle),
+        preserveExistingTitle: Boolean(initialTitle),
+      });
     }
-  }, [initialUrl]);
+  }, [initialUrl, initialTitle]);
+
+  function buildReturnPath(): string {
+    const params = new URLSearchParams();
+    if (sourceUrl.trim()) params.set('url', sourceUrl.trim());
+    if (title.trim()) params.set('title', title.trim());
+    if (studio.trim()) params.set('studio', studio.trim());
+    if (director.trim()) params.set('creator', director.trim());
+    if (performers.trim()) params.set('performers', performers.trim());
+    if (runtimeMin.trim()) params.set('runtime', runtimeMin.trim());
+    if (year.trim()) params.set('year', year.trim());
+    if (tags.trim()) params.set('tags', tags.trim());
+    const qs = params.toString();
+    return qs ? `/submit?${qs}` : '/submit';
+  }
+
+  async function handleCopyBookmarklet() {
+    try {
+      await navigator.clipboard.writeText(bookmarkletCode);
+      setBmCopied(true);
+      setTimeout(() => setBmCopied(false), 2500);
+    } catch {
+      setBmCopied(false);
+    }
+  }
 
   async function handleWikidataSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -189,6 +277,8 @@ export function SubmitTitleForm({
     }
   }
 
+  const showBookmarkletNudge = fetchStatus === 'geo_blocked' || fetchStatus === 'bot_blocked';
+
   return (
     <div className="stack-lg">
       <div className="panel">
@@ -224,9 +314,16 @@ export function SubmitTitleForm({
         </form>
 
         {lookupMsg && (
-          <p className="field-help" role="status">
-            {lookupMsg}
-          </p>
+          <div className="stack-sm" role="status">
+            <p className="field-help">{lookupMsg}</p>
+            {showBookmarkletNudge && !bmOpen && (
+              <div className="inline-row">
+                <button type="button" className="btn btn--quiet" onClick={() => setBmOpen(true)}>
+                  Open bookmarklet
+                </button>
+              </div>
+            )}
+          </div>
         )}
 
         {duplicate && (
@@ -250,16 +347,61 @@ export function SubmitTitleForm({
             </Link>
           </div>
         )}
+
+        <div
+          className="stack-sm"
+          style={{
+            paddingTop: 'var(--space-sm)',
+            borderTop: 'var(--rule-hair) solid var(--color-rule)',
+          }}
+        >
+          <div className="inline-row" style={{ justifyContent: 'space-between' }}>
+            <span className="muted">Instant autofill on Pornhub, RedTube, or any site:</span>
+            <button
+              type="button"
+              className="btn btn--quiet"
+              aria-expanded={bmOpen}
+              onClick={() => setBmOpen((o) => !o)}
+            >
+              {bmOpen ? 'Hide bookmarklet' : '1-click bookmarklet'}
+            </button>
+          </div>
+
+          {bmOpen && (
+            <div className="stack-sm">
+              <p className="field-help">
+                Drag this button to your bookmarks bar (or copy the code into a new bookmark). Click it while watching a
+                video to send the URL, title, channel, cast, runtime, and tags straight from your browser tab.
+              </p>
+              <div className="inline-row">
+                <a
+                  ref={bookmarkletLinkRef}
+                  className="btn btn--primary"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void handleCopyBookmarklet();
+                  }}
+                >
+                  + Log on Goonerboxd
+                </a>
+                <button type="button" className="btn btn--quiet" onClick={() => void handleCopyBookmarklet()}>
+                  {bmCopied ? 'Copied bookmarklet code' : 'Copy bookmarklet code'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {!user ? (
         <div className="panel">
           <h2>2. Sign in to drop it</h2>
           <p className="muted">
-            Spin up a zero-email burner handle in five seconds to add this link to the stash and post your rating.
+            Spin up a zero-email burner handle in five seconds to add this link to the stash and post your rating. You
+            will land right back here with your link ready.
           </p>
           <div className="inline-row">
-            <Link className="btn btn--primary" href="/account">
+            <Link className="btn btn--primary" href={`/account?next=${encodeURIComponent(buildReturnPath())}`}>
               Make a burner or sign in
             </Link>
           </div>
@@ -289,6 +431,7 @@ export function SubmitTitleForm({
             <div className="field form-grid__full">
               <label htmlFor="sub-title">Title</label>
               <input
+                ref={titleInputRef}
                 id="sub-title"
                 name="title"
                 required
