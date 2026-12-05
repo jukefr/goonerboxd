@@ -6,7 +6,7 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="container">
         <p className="site-footer__statement">
-          Keep the cinema record. Leave the trackers and explicit hosting out.
+          Log the late-night rotation. Keep the trackers out.
         </p>
 
         <div className="site-footer__grid">
@@ -15,15 +15,15 @@ export function SiteFooter() {
               {site.name}
             </Link>
             <p className="site-footer__meta">
-              Open-source AGPL-3.0 adult cinema diary and reference catalog. Metadata, half-star ratings,
-              and written reviews only. Zero hosted explicit media, zero ad networks, no email required.
+              Open-source AGPL-3.0 watch log and rating site for the incognito tab. Titles, half-star verdicts, lists,
+              and takes only. Zero hosted videos, zero ad trackers, zero email required.
             </p>
             <p className="site-footer__meta">
-              Source on{' '}
+              Code on{' '}
               <a href={site.repoUrl} rel="noreferrer">
                 GitHub
               </a>
-              . Contact{' '}
+              . Reach out at{' '}
               <a href={`mailto:${site.email}`}>
                 {site.email}
               </a>
@@ -32,7 +32,7 @@ export function SiteFooter() {
           </div>
 
           <div className="site-footer__col">
-            <h2>Browse</h2>
+            <h2>Explore</h2>
             {site.footer.browse.map((item) => (
               <Link key={item.href} href={item.href}>
                 {item.label}
@@ -41,7 +41,7 @@ export function SiteFooter() {
           </div>
 
           <div className="site-footer__col">
-            <h2>Archive &amp; policy</h2>
+            <h2>Rules &amp; receipts</h2>
             {site.footer.info.map((item) => (
               <Link key={item.href} href={item.href}>
                 {item.label}

@@ -6,8 +6,8 @@ import { getCurrentUser } from '@/lib/session';
 export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata({
-  title: 'Account & privacy',
-  description: 'Sign in, create a pseudonymous no-email account, manage four favorites, or export your diary to CSV or JSON.',
+  title: 'Burner account & export',
+  description: 'Spin up a zero-email burner handle, pick your top 4, lock your profile private, or export your logbook to CSV or JSON.',
   path: '/account',
   noIndex: true,
 });
@@ -20,11 +20,11 @@ export default async function AccountPage() {
     <>
       <section className="page-header">
         <div className="container">
-          <h1>{viewer ? 'Account & export' : 'Pseudonymous account'}</h1>
+          <h1>{viewer ? 'Account & export' : 'Make a burner'}</h1>
           <p className="lead">
             {viewer
-              ? 'Manage your handle preferences, four favorites, privacy lock, and portable exports.'
-              : 'Join with a handle and passphrase only. No email address is ever requested or stored.'}
+              ? 'Update your burner profile, top 4 picks, privacy lock, or pull a full CSV/JSON backup.'
+              : 'Pick a handle and passphrase. Zero email, zero real name, zero snitching.'}
           </p>
         </div>
       </section>

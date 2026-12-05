@@ -93,7 +93,7 @@ export default async function UserProfilePage({ params }: { params: Promise<{ ha
           {favoriteTitles.length > 0 && (
             <div className="stack-md">
               <div className="section-head">
-                <h2>Four favorites</h2>
+                <h2>Top 4</h2>
               </div>
               <div className="plate-grid">
                 {favoriteTitles.map((t) => (
@@ -183,7 +183,7 @@ export default async function UserProfilePage({ params }: { params: Promise<{ ha
 
           <div className="stack-md">
             <div className="section-head">
-              <h2>Recent diary &amp; reviews</h2>
+              <h2>Recent logbook &amp; takes</h2>
             </div>
             {logs.length === 0 ? (
               <p className="muted">No diary activity logged yet.</p>

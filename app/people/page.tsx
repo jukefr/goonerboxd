@@ -6,8 +6,8 @@ import { formatAvgRating, pageMetadata } from '@/lib/metadata';
 export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata({
-  title: 'Performers and directors',
-  description: 'Browse credited adult cinema directors and performers with linked filmographies and catalog averages.',
+  title: 'Creators & directors',
+  description: 'Browse linked creators, performers, and directors with full credit logs and community averages.',
   path: '/people',
 });
 
@@ -26,23 +26,23 @@ export default async function PeoplePage({
       <section className="page-header">
         <div className="container page-header__row">
           <div>
-            <h1>Performers &amp; directors</h1>
+            <h1>Creators &amp; directors</h1>
             <p className="lead num">
-              {people.length} credited {people.length === 1 ? 'person' : 'people'} linked to catalog filmographies.
+              {people.length} linked {people.length === 1 ? 'person' : 'people'} indexed from user-submitted titles.
             </p>
           </div>
           <div className="inline-row">
             <Link className={`btn btn--quiet${!role ? ' btn--active' : ''}`} href="/people">
-              All roles
-            </Link>
-            <Link className={`btn btn--quiet${role === 'director' ? ' btn--active' : ''}`} href="/people?role=director">
-              Directors
+              Everyone
             </Link>
             <Link
               className={`btn btn--quiet${role === 'performer' ? ' btn--active' : ''}`}
               href="/people?role=performer"
             >
-              Performers
+              Creators / cast
+            </Link>
+            <Link className={`btn btn--quiet${role === 'director' ? ' btn--active' : ''}`} href="/people?role=director">
+              Directors
             </Link>
           </div>
         </div>
@@ -53,7 +53,7 @@ export default async function PeoplePage({
           <form className="inline-row" method="get" action="/people">
             {role && <input type="hidden" name="role" value={role} />}
             <label htmlFor="people-q" className="visually-hidden">
-              Search people
+              Search creators or directors
             </label>
             <input
               id="people-q"
@@ -71,14 +71,13 @@ export default async function PeoplePage({
 
           {people.length === 0 ? (
             <div className="panel">
-              <h2>No credited people yet</h2>
+              <h2>Nobody linked yet</h2>
               <p className="muted">
-                Director and performer filmographies are generated automatically whenever members import or submit
-                titles.
+                Creator and director pages generate automatically the second someone pulls or drops a title.
               </p>
               <div className="inline-row">
                 <Link className="btn btn--primary" href="/submit">
-                  Import or submit the first title
+                  Drop the first title
                 </Link>
               </div>
             </div>
@@ -87,7 +86,7 @@ export default async function PeoplePage({
               <thead>
                 <tr>
                   <th>Name</th>
-                  <th>Primary role</th>
+                  <th>Role</th>
                   <th>Era</th>
                   <th>Credits</th>
                   <th>Avg rating</th>
@@ -102,8 +101,8 @@ export default async function PeoplePage({
                       </Link>
                       {p.bio && <p className="muted">{p.bio}</p>}
                     </td>
-                    <td>{p.primaryRole}</td>
-                    <td className="num">{p.era || 'Archive'}</td>
+                    <td>{p.primaryRole === 'performer' ? 'creator / cast' : 'director'}</td>
+                    <td className="num">{p.era || 'Modern'}</td>
                     <td className="num">{p.creditCount}</td>
                     <td className="num">{formatAvgRating(p.avgRating)}</td>
                   </tr>

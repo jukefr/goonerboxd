@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import { HomeCatalogSwitcher } from '@/components/home-catalog-switcher';
+import { QuickLinkBox } from '@/components/quick-link-box';
 import { ReviewCard } from '@/components/review-card';
 import { getCatalogStats, listCuratedLists, listLogs, listTitles } from '@/lib/db';
 import { pageMetadata } from '@/lib/metadata';
@@ -9,9 +10,9 @@ import { getCurrentUser } from '@/lib/session';
 export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata({
-  title: 'Goonerboxd: Adult Cinema Watch Diary and Catalog',
+  title: 'Goonerboxd: Letterboxd for the Incognito Tab',
   description:
-    'Log, rate in half stars, review, and curate adult feature films and studio releases with no-email pseudonymous accounts and zero hosted explicit media.',
+    'Paste links from Pornhub, XVideos, xHamster, SpankBang, or indie creators to deduplicate, rate in half stars, write takes, and build private lists.',
   path: '/',
 });
 
@@ -28,51 +29,52 @@ export default async function HomePage() {
     <>
       <section className="hero-banner">
         <div className="container hero-banner__grid">
-          <h1 className="hero-banner__head">Adult cinema, cataloged and logged.</h1>
+          <h1 className="hero-banner__head">Rate your watch history. Zero shame.</h1>
 
           <div className="hero-banner__side">
             <p className="lead">
-              Rate in half stars, keep a private watch diary, build lists.
+              Letterboxd for the incognito tab. Paste a link, rate in half stars, drop takes.
             </p>
             <div className="hero-actions">
-              <Link className="btn btn--primary" href={stats.titles > 0 ? '/films' : '/submit'}>
-                {stats.titles > 0 ? 'Browse catalog' : 'Import or submit title'}
+              <Link className="btn btn--primary" href="/submit">
+                Drop a link
               </Link>
               <Link className="btn" href={viewer ? `/u/${viewer.handle}` : '/account'}>
-                {viewer ? 'Open diary' : 'Create account'}
+                {viewer ? 'My logbook' : 'Make a burner'}
               </Link>
             </div>
           </div>
         </div>
       </section>
 
+      <section className="section--tight">
+        <div className="container">
+          <QuickLinkBox />
+        </div>
+      </section>
+
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <h2>Catalog plates</h2>
+            <h2>The stash</h2>
             <p>
-              <Link href="/films">Browse catalog ({stats.titles})</Link>
+              <Link href="/films">Open full stash ({stats.titles})</Link>
             </p>
           </div>
 
           {allRecent.length === 0 ? (
             <div className="panel">
-              <p className="lead">No titles cataloged yet.</p>
+              <p className="lead">Nothing in the stash yet.</p>
               <p className="muted">
-                Goonerboxd ships with zero pre-filled dummy entries. Import a real film directly from Wikidata or submit
-                an entry manually to start the index.
+                Zero fake seed entries here. Paste a link from Pornhub, XVideos, xHamster, SpankBang, or any creator
+                above to log the first entry.
               </p>
-              <div className="inline-row">
-                <Link className="btn btn--quiet" href="/submit">
-                  Import from Wikidata or submit manually
-                </Link>
-              </div>
             </div>
           ) : (
             <HomeCatalogSwitcher
               tabs={[
-                { id: 'newest', label: 'Recently added', items: allRecent },
-                { id: 'rated', label: 'Highest rated', items: topRated },
+                { id: 'newest', label: 'Fresh drops', items: allRecent },
+                { id: 'rated', label: 'Peak rated', items: topRated },
                 { id: 'popular', label: 'Most logged', items: popular },
               ]}
             />
@@ -83,23 +85,18 @@ export default async function HomePage() {
       <section className="section well grained">
         <div className="container">
           <div className="section-head">
-            <h2>Recent reviews</h2>
+            <h2>Latest takes</h2>
             <p>
-              <Link href="/diary">Open community diary</Link>
+              <Link href="/diary">Open live logbook</Link>
             </p>
           </div>
 
           {recentReviews.length === 0 ? (
             <div className="panel">
-              <p className="lead">No reviews logged yet.</p>
+              <p className="lead">Nobody has confessed yet.</p>
               <p className="muted">
-                Every rating and review comes from real members. Add a title and save the first diary entry.
+                Every rating and one-liner comes from real users. Drop a link and post the first verdict.
               </p>
-              <div className="inline-row">
-                <Link className="btn btn--quiet" href={stats.titles > 0 ? '/films' : '/submit'}>
-                  {stats.titles > 0 ? 'Pick a title to review' : 'Add the first title'}
-                </Link>
-              </div>
             </div>
           ) : (
             <div className="rows-list">
@@ -114,7 +111,7 @@ export default async function HomePage() {
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <h2>Curated lists</h2>
+            <h2>Lists &amp; canons</h2>
             <p>
               <Link href="/lists">All lists ({stats.lists})</Link>
             </p>
@@ -122,13 +119,13 @@ export default async function HomePage() {
 
           {curatedLists.length === 0 ? (
             <div className="panel">
-              <p className="lead">No public lists published yet.</p>
+              <p className="lead">No lists posted yet.</p>
               <p className="muted">
-                Create a pseudonymous handle to publish ranked canons, studio guides, or private watch queues.
+                Rank your hall of fame, late-night rotation, or hyper-specific niches under a burner handle.
               </p>
               <div className="inline-row">
                 <Link className="btn btn--quiet" href="/lists">
-                  Create the first list
+                  Build the first list
                 </Link>
               </div>
             </div>
@@ -168,22 +165,22 @@ export default async function HomePage() {
       <section className="section--tight">
         <div className="container">
           <div className="section-head">
-            <h2>Archive edition</h2>
-            <p>Live SQLite totals</p>
+            <h2>Live scoreboard</h2>
+            <p>Real counts straight from SQLite</p>
           </div>
 
           <div className="edition-stats">
             <div className="edition-stats__cell">
               <span className="edition-stats__num">{stats.titles}</span>
-              <span className="edition-stats__label">Cataloged titles</span>
+              <span className="edition-stats__label">Links &amp; titles logged</span>
             </div>
             <div className="edition-stats__cell">
               <span className="edition-stats__num">{stats.people}</span>
-              <span className="edition-stats__label">Credited directors and performers</span>
+              <span className="edition-stats__label">Creators &amp; channels</span>
             </div>
             <div className="edition-stats__cell">
               <span className="edition-stats__num">{stats.logs}</span>
-              <span className="edition-stats__label">Diary logs and ratings</span>
+              <span className="edition-stats__label">Ratings &amp; takes</span>
             </div>
             <div className="edition-stats__cell">
               <span className="edition-stats__num">{stats.lists}</span>
@@ -196,37 +193,37 @@ export default async function HomePage() {
       <section className="section well grained">
         <div className="container two-col">
           <div className="stack-md">
-            <h2>Built for privacy first</h2>
+            <h2>Built so you never get caught</h2>
             <p className="lead">
-              Keep your adult cinema diary separated from your mainstream profile, with no email address and instant
-              CSV or JSON export.
+              Keep your late-night taste completely separate from your real Letterboxd. No email, no trackers, instant
+              nuke button.
             </p>
             <div className="hero-actions">
               <Link className="btn" href={viewer ? '/submit' : '/account'}>
-                {viewer ? 'Submit a title' : 'Open a handle'}
+                {viewer ? 'Drop a link' : 'Make a burner'}
               </Link>
               <Link className="btn btn--quiet" href="/privacy">
-                Read privacy rules
+                How privacy works
               </Link>
             </div>
           </div>
 
           <dl className="collector-sheet">
             <div className="collector-sheet__row">
-              <dt>Media policy</dt>
-              <dd>Metadata, credits, and written criticism only. Zero hosted explicit imagery or video.</dd>
+              <dt>Auto deduplication</dt>
+              <dd>Mobile links, locale subdomains, and tracking params collapse to one canonical video ID per clip.</dd>
             </div>
             <div className="collector-sheet__row">
-              <dt>Sign-up data</dt>
-              <dd>Handle and scrypt-hashed passphrase. No email, phone number, or social login.</dd>
+              <dt>No videos hosted</dt>
+              <dd>Strictly links, credits, half-star scores, and reviews. Zero explicit images or video embeds.</dd>
             </div>
             <div className="collector-sheet__row">
-              <dt>Discreet mode</dt>
-              <dd>Press Shift+D or use the header toggle to mask tab titles and archive plates.</dd>
+              <dt>Zero-email burner</dt>
+              <dd>Just a handle and a scrypt-hashed passphrase. No email, no phone number, no OAuth snitching.</dd>
             </div>
             <div className="collector-sheet__row">
-              <dt>Portability</dt>
-              <dd>AGPL-3.0 source code, CSV and JSON exports, and single-click permanent account deletion.</dd>
+              <dt>Boss key (Shift+D)</dt>
+              <dd>Hit Shift+D or click Boss key to swap the browser tab title to Q4 Budget Sheet and dim cards.</dd>
             </div>
           </dl>
         </div>

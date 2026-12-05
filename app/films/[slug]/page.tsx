@@ -56,7 +56,7 @@ export default async function FilmDetailPage({ params }: { params: Promise<{ slu
         <div className="stack-md">
           <div className="film-plate-large">
             <div className="plate-card__top">
-              <span className="num">{title.catalogCode}</span>
+              <span className="num">{title.sourceHost || title.catalogCode}</span>
               <span className="num">{title.year}</span>
             </div>
             <div className="stack-sm">
@@ -106,17 +106,42 @@ export default async function FilmDetailPage({ params }: { params: Promise<{ slu
             <h1>{title.title}</h1>
             <div className="film-detail__byline">
               <span className="num">{title.year}</span>
+              <span>{title.sourceHost || title.studio || 'Online'}</span>
+              {title.runtimeMin > 0 && <span className="num">{formatRuntime(title.runtimeMin)}</span>}
               <span>{title.format}</span>
-              <span className="num">{formatRuntime(title.runtimeMin)}</span>
-              <span>{title.studio || 'Independent'}</span>
             </div>
           </div>
 
-          <p className="lead">{title.synopsis}</p>
+          {title.sourceUrl && (
+            <div className="inline-row">
+              <a
+                className="btn"
+                href={title.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+              >
+                Open on {title.sourceHost || 'source site'}
+              </a>
+            </div>
+          )}
+
+          {title.synopsis && <p className="lead">{title.synopsis}</p>}
 
           <dl className="collector-sheet">
+            {title.sourceUrl && (
+              <div className="collector-sheet__row">
+                <dt>Source link &amp; dedup ID</dt>
+                <dd className="num">
+                  <a href={title.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">
+                    {title.sourceUrl}
+                  </a>
+                  {title.canonicalKey ? ` (${title.canonicalKey})` : ''}
+                </dd>
+              </div>
+            )}
+
             <div className="collector-sheet__row">
-              <dt>Directed by</dt>
+              <dt>Channel / director</dt>
               <dd>
                 {directors.length > 0 ? (
                   <div className="tag-row">
@@ -133,7 +158,7 @@ export default async function FilmDetailPage({ params }: { params: Promise<{ slu
             </div>
 
             <div className="collector-sheet__row">
-              <dt>Cast &amp; performers</dt>
+              <dt>Creators &amp; cast</dt>
               <dd>
                 {performers.length > 0 ? (
                   <div className="tag-row">
@@ -144,7 +169,7 @@ export default async function FilmDetailPage({ params }: { params: Promise<{ slu
                     ))}
                   </div>
                 ) : (
-                  'No performer credits recorded'
+                  'No cast or creator credits listed'
                 )}
               </dd>
             </div>
@@ -164,9 +189,9 @@ export default async function FilmDetailPage({ params }: { params: Promise<{ slu
             )}
 
             <div className="collector-sheet__row">
-              <dt>Archive activity</dt>
+              <dt>Stash stats</dt>
               <dd className="num">
-                {title.logCount} logs, {title.likeCount} likes, {title.watchlistCount} watchlists
+                {title.logCount} logs, {title.likeCount} likes, {title.watchlistCount} saved
               </dd>
             </div>
 

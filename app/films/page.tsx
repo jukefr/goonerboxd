@@ -7,9 +7,9 @@ import { pageMetadata } from '@/lib/metadata';
 export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata({
-  title: 'Catalog',
+  title: 'The stash',
   description:
-    'Search and filter adult feature films, studio showcases, anthologies, and independent releases by decade, format, studio, and tag.',
+    'Search and filter scenes, creator drops, compilations, and full features by format, decade, studio, and tag.',
   path: '/films',
 });
 
@@ -23,29 +23,30 @@ export default async function FilmsPage({
   const format = typeof sp.format === 'string' ? sp.format : '';
   const decade = typeof sp.decade === 'string' ? sp.decade : '';
   const studio = typeof sp.studio === 'string' ? sp.studio : '';
+  const siteFilter = typeof sp.site === 'string' ? sp.site : '';
   const tag = typeof sp.tag === 'string' ? sp.tag : '';
   const sortRaw = typeof sp.sort === 'string' ? sp.sort : 'rated';
   const sort = ['rated', 'popular', 'newest', 'oldest', 'title'].includes(sortRaw)
     ? (sortRaw as 'rated' | 'popular' | 'newest' | 'oldest' | 'title')
     : 'rated';
 
-  const titles = listTitles({ q, format, decade, studio, tag, sort });
+  const titles = listTitles({ q, format, decade, studio, site: siteFilter, tag, sort });
   const facets = getTitleFacets();
-  const hasFilters = Boolean(q || format || decade || studio || tag);
+  const hasFilters = Boolean(q || format || decade || studio || siteFilter || tag);
 
   return (
     <>
       <section className="page-header">
         <div className="container page-header__row">
           <div>
-            <h1>Film &amp; scene catalog</h1>
+            <h1>The stash</h1>
             <p className="lead num">
-              Showing {titles.length} {titles.length === 1 ? 'entry' : 'entries'} across features, anthologies, and
-              studio releases.
+              {titles.length} {titles.length === 1 ? 'entry' : 'entries'} logged across scenes, creator drops, and full
+              features.
             </p>
           </div>
           <Link className="btn btn--primary" href="/submit">
-            Submit a title
+            Drop a title
           </Link>
         </div>
       </section>
@@ -54,14 +55,14 @@ export default async function FilmsPage({
         <div className="container stack-lg">
           <form className="filter-bar" method="get" action="/films">
             <div className="field">
-              <label htmlFor="filter-q">Search titles, directors, performers, studios</label>
+              <label htmlFor="filter-q">Search titles, creators, studios, tags</label>
               <input
                 id="filter-q"
                 name="q"
                 type="search"
                 className="input"
                 defaultValue={q}
-                placeholder="Cafe Flesh, Metzger, Wicked..."
+                placeholder="Search a title, creator, studio, or tag..."
               />
             </div>
 
@@ -69,34 +70,34 @@ export default async function FilmsPage({
               <label htmlFor="filter-format">Format</label>
               <select id="filter-format" name="format" className="select" defaultValue={format}>
                 <option value="">All formats</option>
-                <option value="feature">Feature film</option>
-                <option value="scene">Studio scene</option>
-                <option value="anthology">Anthology</option>
-                <option value="indie">Indie / gonzo</option>
-                <option value="documentary">Documentary</option>
+                <option value="scene">Scene / clip</option>
+                <option value="indie">Indie / creator drop</option>
+                <option value="feature">Full feature</option>
+                <option value="anthology">Compilation / series</option>
+                <option value="documentary">Behind the scenes / doc</option>
               </select>
             </div>
 
             <div className="field">
-              <label htmlFor="filter-decade">Decade</label>
-              <select id="filter-decade" name="decade" className="select" defaultValue={decade}>
-                <option value="">All decades</option>
-                {facets.decades.map((d) => (
-                  <option key={d} value={String(d)}>
-                    {d}s
+              <label htmlFor="filter-site">Site</label>
+              <select id="filter-site" name="site" className="select" defaultValue={siteFilter}>
+                <option value="">All sites</option>
+                {facets.sites.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="field">
-              <label htmlFor="filter-sort">Sort order</label>
+              <label htmlFor="filter-sort">Sort by</label>
               <select id="filter-sort" name="sort" className="select" defaultValue={sort}>
-                <option value="rated">Highest rated</option>
+                <option value="rated">Peak rated</option>
                 <option value="popular">Most logged</option>
-                <option value="newest">Newest release</option>
-                <option value="oldest">Oldest release</option>
-                <option value="title">Title (A to Z)</option>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="title">A to Z</option>
               </select>
             </div>
 
@@ -128,20 +129,20 @@ export default async function FilmsPage({
 
           {titles.length === 0 ? (
             <div className="panel">
-              <h2>{hasFilters ? 'No matching catalog entries' : 'The catalog is empty'}</h2>
+              <h2>{hasFilters ? 'No hits for those filters' : 'Nothing in the stash yet'}</h2>
               <p className="muted">
                 {hasFilters
-                  ? 'No title matched your current filters. Clear filters or contribute this release to the archive.'
-                  : 'No pre-filled seed entries are loaded. Import a real film from Wikidata or submit one manually.'}
+                  ? 'Nothing matched that combo. Clear your filters or add the title yourself.'
+                  : 'Zero fake seed entries here. Pull a real entry from Wikidata or drop a scene, creator release, or feature yourself.'}
               </p>
               <div className="inline-row">
                 {hasFilters && (
                   <Link className="btn btn--quiet" href="/films">
-                    Clear all filters
+                    Reset filters
                   </Link>
                 )}
                 <Link className="btn" href="/submit">
-                  Import from Wikidata or submit
+                  Drop a title or pull from Wikidata
                 </Link>
               </div>
             </div>

@@ -161,7 +161,7 @@ export function FilmActionsPanel({
       <div className="two-col">
         <div className="panel">
           <div className="inline-row" style={{ justifyContent: 'space-between' }}>
-            <h2>Log, rate, or review</h2>
+            <h2>Log this</h2>
             <button
               type="button"
               className={`btn btn--quiet${inWatchlist ? ' btn--active' : ''}`}
@@ -170,7 +170,7 @@ export function FilmActionsPanel({
             >
               <BookmarkIcon filled={inWatchlist} />
               <span className="num">
-                {inWatchlist ? 'In watchlist' : 'Watchlist'} ({watchlistCount})
+                {inWatchlist ? 'Saved for later' : 'Save for later'} ({watchlistCount})
               </span>
             </button>
           </div>
@@ -178,12 +178,11 @@ export function FilmActionsPanel({
           {!user ? (
             <div className="stack-sm">
               <p className="muted">
-                Create a pseudonymous handle (no email required) to rate {titleName}, keep a dated watch diary, and
-                build custom lists.
+                Spin up a zero-email burner handle to rate {titleName}, log when you watched it, and drop your take.
               </p>
               <div className="inline-row">
                 <Link className="btn btn--primary" href="/account">
-                  Sign in or join
+                  Make a burner or sign in
                 </Link>
               </div>
             </div>
@@ -193,7 +192,7 @@ export function FilmActionsPanel({
 
               <div className="form-grid">
                 <div className="field">
-                  <label htmlFor="watched-on">Watched date</label>
+                  <label htmlFor="watched-on">Date watched</label>
                   <input
                     id="watched-on"
                     name="watchedOn"
@@ -211,7 +210,7 @@ export function FilmActionsPanel({
                     name="tags"
                     type="text"
                     className="input"
-                    placeholder="35mm, restoration, late-night"
+                    placeholder="all-timer, 3am, cinematography"
                     value={tagsText}
                     onChange={(e) => setTagsText(e.target.value)}
                   />
@@ -222,12 +221,12 @@ export function FilmActionsPanel({
                 <label className="checkbox-row">
                   <input type="checkbox" checked={liked} onChange={(e) => setLiked(e.target.checked)} />
                   <HeartIcon filled={liked} />
-                  <span>Like this title</span>
+                  <span>All-timer (like)</span>
                 </label>
 
                 <label className="checkbox-row">
                   <input type="checkbox" checked={rewatch} onChange={(e) => setRewatch(e.target.checked)} />
-                  <span>I have watched this before</span>
+                  <span>Ran it back (rewatch)</span>
                 </label>
 
                 <label className="checkbox-row">
@@ -237,12 +236,12 @@ export function FilmActionsPanel({
               </div>
 
               <div className="field">
-                <label htmlFor="review-text">Review (optional, non-explicit editorial notes)</label>
+                <label htmlFor="review-text">Your take (optional, keep it SFW)</label>
                 <textarea
                   id="review-text"
                   name="reviewText"
                   className="textarea"
-                  placeholder="Notes on cinematography, pacing, score, performances, or restoration quality..."
+                  placeholder="Drop your honest verdict, production take, or a one-sentence Letterboxd review..."
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}
                 />
@@ -250,7 +249,7 @@ export function FilmActionsPanel({
 
               <div className="inline-row">
                 <button type="submit" className="btn btn--primary" disabled={submitting} aria-busy={submitting}>
-                  {submitting ? 'Saving...' : 'Save diary entry'}
+                  {submitting ? 'Logging...' : 'Post to logbook'}
                 </button>
               </div>
 
@@ -376,12 +375,12 @@ export function FilmActionsPanel({
 
       <section className="section--tight">
         <div className="section-head">
-          <h2>Reviews &amp; diary logs</h2>
-          <p className="num">{logs.length} recorded entries</p>
+          <h2>The takes</h2>
+          <p className="num">{logs.length} logged</p>
         </div>
 
         {logs.length === 0 ? (
-          <p className="muted">No reviews logged for this title yet. Add the first entry above.</p>
+          <p className="muted">No takes on this one yet. Drop the first verdict above.</p>
         ) : (
           <div className="rows-list">
             {logs.map((log) => (

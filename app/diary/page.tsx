@@ -9,8 +9,8 @@ import { getCurrentUser } from '@/lib/session';
 export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata({
-  title: 'Watch diary',
-  description: 'Chronological watch diary logs, half-star ratings, and personal watchlist entries across the catalog.',
+  title: 'The logbook',
+  description: 'Dated watch history, rewatches, half-star verdicts, and your saved-for-later queue.',
   path: '/diary',
 });
 
@@ -38,23 +38,23 @@ export default async function DiaryPage({
       <section className="page-header">
         <div className="container page-header__row">
           <div>
-            <h1>Watch diary</h1>
+            <h1>The logbook</h1>
             <p className="lead">
-              Chronological screenings, rewatches, and half-star logs.
+              Every dated watch, rewatch, and half-star verdict in order.
             </p>
           </div>
           <div className="inline-row">
             <Link className={`btn btn--quiet${view === 'community' ? ' btn--active' : ''}`} href="/diary">
-              Community feed
+              Everyone
             </Link>
             <Link className={`btn btn--quiet${view === 'mine' ? ' btn--active' : ''}`} href="/diary?view=mine">
-              My diary
+              My logs
             </Link>
             <Link
               className={`btn btn--quiet${view === 'watchlist' ? ' btn--active' : ''}`}
               href="/diary?view=watchlist"
             >
-              My watchlist
+              Saved for later
             </Link>
           </div>
         </div>
@@ -64,26 +64,26 @@ export default async function DiaryPage({
         <div className="container stack-lg">
           {view !== 'community' && !viewer ? (
             <div className="panel">
-              <h2>Sign in to view your personal diary</h2>
+              <h2>Sign in to see your own logbook</h2>
               <p className="muted">
-                Create a pseudonymous handle with no email required to log watch dates and maintain a watchlist.
+                Spin up a zero-email burner handle to track dates, ratings, and your saved-for-later queue.
               </p>
               <div className="inline-row">
                 <Link className="btn btn--primary" href="/account">
-                  Sign in or create account
+                  Make a burner or sign in
                 </Link>
               </div>
             </div>
           ) : view === 'watchlist' ? (
             watchlist.length === 0 ? (
               <div className="panel">
-                <h2>Your watchlist is empty</h2>
+                <h2>Nothing saved for later</h2>
                 <p className="muted">
-                  Open any title in the catalog and click Watchlist to queue it here.
+                  Open any entry in the stash and hit Save for later to queue it here.
                 </p>
                 <div className="inline-row">
                   <Link className="btn btn--primary" href="/films">
-                    Browse catalog
+                    Browse the stash
                   </Link>
                 </div>
               </div>
@@ -96,11 +96,11 @@ export default async function DiaryPage({
             )
           ) : logs.length === 0 ? (
             <div className="panel">
-              <h2>No diary entries yet</h2>
-              <p className="muted">Pick a title from the catalog and save your first dated screening or rating.</p>
+              <h2>Logbook is completely clean</h2>
+              <p className="muted">Drop a title into the stash and post the first dated verdict.</p>
               <div className="inline-row">
-                <Link className="btn btn--primary" href="/films">
-                  Browse catalog
+                <Link className="btn btn--primary" href="/submit">
+                  Drop a title
                 </Link>
               </div>
             </div>
@@ -110,9 +110,9 @@ export default async function DiaryPage({
                 <tr>
                   <th>Date</th>
                   <th>Title</th>
-                  <th>Rating</th>
+                  <th>Verdict</th>
                   <th>Member</th>
-                  <th>Notes</th>
+                  <th>Take</th>
                 </tr>
               </thead>
               <tbody>
@@ -124,7 +124,7 @@ export default async function DiaryPage({
                         {log.titleName}
                       </Link>
                       <p className="muted num">
-                        {log.titleYear} ({log.titleStudio})
+                        {log.titleYear} ({log.titleStudio || log.titleFormat})
                       </p>
                     </td>
                     <td>
@@ -135,11 +135,11 @@ export default async function DiaryPage({
                     </td>
                     <td className="muted">
                       {log.hasSpoilers
-                        ? 'Spoiler-flagged review (open film page to read)'
+                        ? 'Spoiler-tagged take (open page to read)'
                         : log.reviewText
                           ? log.reviewText.slice(0, 140)
                           : log.rewatch
-                            ? 'Rewatch'
+                            ? 'Ran it back'
                             : 'Logged'}
                     </td>
                   </tr>

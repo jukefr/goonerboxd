@@ -48,7 +48,7 @@ export function SiteHeader({
       if (next) {
         document.title = site.discreetName;
       } else {
-        document.title = `${site.name} Catalog`;
+        document.title = `${site.name}: Letterboxd for the Incognito Tab`;
       }
       return next;
     });
@@ -79,11 +79,11 @@ export function SiteHeader({
             className={`btn btn--quiet${discreet ? ' btn--active' : ''}`}
             onClick={toggleDiscreet}
             aria-pressed={discreet}
-            aria-label={discreet ? 'Discreet mode on' : 'Toggle discreet mode'}
-            title="Mask title and catalog plates (Shift+D)"
+            aria-label={discreet ? 'Boss key on' : 'Toggle boss key'}
+            title="Boss key: disguise tab title and dim cards (Shift+D)"
           >
             <EyeOffIcon />
-            <span className="discreet-label">{discreet ? 'Discreet on' : 'Discreet'}</span>
+            <span className="discreet-label">{discreet ? 'Stealth on' : 'Boss key'}</span>
           </button>
 
           {user ? (
@@ -92,7 +92,7 @@ export function SiteHeader({
             </Link>
           ) : (
             <Link className="btn btn--quiet header-account-desktop" href="/account">
-              Sign in
+              Burner login
             </Link>
           )}
 
@@ -117,7 +117,7 @@ export function SiteHeader({
               </Link>
             ))}
             <Link href={user ? `/u/${user.handle}` : '/account'} onClick={() => setMenuOpen(false)}>
-              {user ? `Profile (@${user.handle})` : 'Sign in or create account'}
+              {user ? `Profile (@${user.handle})` : 'Sign in or make a burner'}
             </Link>
           </nav>
         </div>

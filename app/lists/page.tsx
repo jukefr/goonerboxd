@@ -8,8 +8,8 @@ import { getCurrentUser } from '@/lib/session';
 export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata({
-  title: 'Curated lists',
-  description: 'Explore ranked canons, decade guides, studio retrospectives, and member-built adult cinema lists.',
+  title: 'Lists & canons',
+  description: 'Hall-of-fame rankings, hyper-specific tropes, and late-night rotations curated by members.',
   path: '/lists',
 });
 
@@ -22,9 +22,9 @@ export default async function ListsPage() {
     <>
       <section className="page-header">
         <div className="container">
-          <h1>Curated lists</h1>
+          <h1>Lists &amp; canons</h1>
           <p className="lead">
-            Ranked canons, studio retrospectives, and genre indexes assembled by archive members.
+            Hall-of-fame rankings, hyper-specific niches, and late-night rotations built by real users.
           </p>
         </div>
       </section>
@@ -33,9 +33,9 @@ export default async function ListsPage() {
         <div className="container stack-lg">
           {lists.length === 0 ? (
             <div className="panel">
-              <p className="lead">No public lists published yet.</p>
+              <p className="lead">No lists posted yet.</p>
               <p className="muted">
-                All lists on Goonerboxd are created by members. Sign in below to publish the first curated list.
+                Zero pre-filled lists here. Sign into a burner handle below and drop the first canon.
               </p>
             </div>
           ) : (
@@ -46,7 +46,7 @@ export default async function ListsPage() {
                     <Link className="list-entry__title" href={`/lists/${lst.slug}`}>
                       {lst.title}
                     </Link>
-                    <p className="muted">{lst.description || 'No description provided.'}</p>
+                    <p className="muted">{lst.description || 'No description yet.'}</p>
                   </div>
 
                   <div className="list-entry__strip">

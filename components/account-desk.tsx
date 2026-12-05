@@ -155,7 +155,7 @@ export function AccountDesk({
 
           <form className="stack-md" onSubmit={handleAuthSubmit}>
             <div className="field">
-              <label htmlFor="auth-handle">Handle (no email collected)</label>
+              <label htmlFor="auth-handle">Burner handle (no email asked)</label>
               <input
                 id="auth-handle"
                 name="handle"
@@ -163,7 +163,7 @@ export function AccountDesk({
                 autoComplete="username"
                 required
                 className="input"
-                placeholder="midnight_projector"
+                placeholder="late_night_critic"
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
               />
@@ -178,7 +178,7 @@ export function AccountDesk({
                   name="displayName"
                   type="text"
                   className="input"
-                  placeholder="Midnight Projector"
+                  placeholder="3AM Critic"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                 />
@@ -199,8 +199,7 @@ export function AccountDesk({
                 onChange={(e) => setPassphrase(e.target.value)}
               />
               <p className="field-help">
-                Stored with salted scrypt. Because we collect no email address, save your passphrase in a password
-                manager.
+                Hashed with salted scrypt. We do not collect an email, so stash your passphrase in a password manager.
               </p>
             </div>
 
@@ -212,13 +211,13 @@ export function AccountDesk({
                   onChange={(e) => setConfirmAdult(e.target.checked)}
                   required
                 />
-                <span>I confirm I am at least 18 years old and agree to the catalog policy.</span>
+                <span>I am at least 18 and agree to the 18+ and anti-NCII rules.</span>
               </label>
             )}
 
             <div className="inline-row">
               <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
-                {mode === 'register' ? 'Create pseudonymous account' : 'Sign in'}
+                {mode === 'register' ? 'Create burner account' : 'Sign in'}
               </button>
             </div>
 
@@ -233,19 +232,19 @@ export function AccountDesk({
         <dl className="collector-sheet">
           <div className="collector-sheet__row">
             <dt>Email required</dt>
-            <dd>None. Handle and passphrase only.</dd>
+            <dd>Zero. Handle and passphrase only.</dd>
           </div>
           <div className="collector-sheet__row">
-            <dt>Tracking &amp; ads</dt>
-            <dd>Zero third-party scripts, pixels, or analytics cookies.</dd>
+            <dt>Trackers &amp; ads</dt>
+            <dd>Zero third-party scripts, pixels, or ad networks.</dd>
           </div>
           <div className="collector-sheet__row">
-            <dt>Privacy controls</dt>
-            <dd>Lock your profile and diary to private, or press Shift+D for Discreet Mode.</dd>
+            <dt>Stealth controls</dt>
+            <dd>Lock your logbook private, or hit Shift+D for the Boss Key.</dd>
           </div>
           <div className="collector-sheet__row">
-            <dt>Data portability</dt>
-            <dd>Export your full diary and lists to JSON or CSV anytime, or delete your account permanently.</dd>
+            <dt>Walk away anytime</dt>
+            <dd>Pull a full JSON or CSV backup, or nuke your burner account permanently.</dd>
           </div>
         </dl>
       </div>
@@ -328,13 +327,13 @@ export function AccountDesk({
 
       <div className="stack-md">
         <div className="panel">
-          <h3>Export your archive</h3>
+          <h3>Export your logbook</h3>
           <p className="muted">
-            Download your diary logs, ratings, watchlist, and lists as portable JSON or spreadsheet-ready CSV.
+            Download your watch logs, half-star ratings, saved queue, and lists as JSON or CSV.
           </p>
           <div className="inline-row">
             <a className="btn btn--quiet" href="/api/export?format=csv">
-              Download CSV diary
+              Download CSV logbook
             </a>
             <a className="btn btn--quiet" href="/api/export?format=json">
               Download full JSON
@@ -343,9 +342,9 @@ export function AccountDesk({
         </div>
 
         <div className="panel">
-          <h3>Delete account</h3>
+          <h3>Nuke account</h3>
           <p className="muted">
-            Permanently deletes your handle, sessions, watch diary, watchlist, and custom lists from SQLite.
+            Wipes your handle, sessions, logs, saved list, and custom lists straight out of SQLite.
           </p>
           {!confirmDelete ? (
             <button type="button" className="btn btn--quiet btn--danger" onClick={() => setConfirmDelete(true)}>

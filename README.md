@@ -1,6 +1,6 @@
 # Goonerboxd
 
-A watch diary, half-star rating log, and reference catalog for adult cinema, inspired by Letterboxd. It runs on pseudonymous no-email accounts and stores only filmographic metadata, credits, lists, and written reviews with zero hosted explicit media.
+Letterboxd for the incognito tab. A watch log, half-star rating site, and metadata catalog for scenes, creator drops, and full features, built on zero-email burner accounts with Boss Key mode and zero hosted explicit media.
 
 [![Live](https://img.shields.io/badge/Live-porn.juke.fr-2EA44F?style=flat-square)](https://porn.juke.fr)
 [![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
@@ -8,7 +8,7 @@ A watch diary, half-star rating log, and reference catalog for adult cinema, ins
 [![License](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)](https://github.com/jukefr/goonerboxd/blob/main/LICENSE)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/cmoswipe)
 
-![Goonerboxd home page showing Darkroom print-black layout, banner headline, catalog tabs, and 35mm typographic film plates](./assets/preview.png)
+![Goonerboxd home page showing Darkroom print-black layout, banner headline, and zero-seed empty stash ready for Wikidata imports or manual drops](./assets/preview.png)
 
 ## Run locally
 
@@ -21,14 +21,14 @@ bun install
 bun run dev
 ```
 
-Open `http://127.0.0.1:3000`. On first boot, the app creates an empty `data/goonerboxd.db` with zero pre-filled dummy entries. Use `/submit` to import real film records live from Wikidata or add titles manually.
+Open `http://127.0.0.1:3000`. On first boot, the app creates an empty `data/goonerboxd.db` with zero pre-filled dummy entries. Paste any Pornhub, XVideos, xHamster, SpankBang, Eporner, RedTube, ManyVids, or creator URL on the home page or `/submit` to deduplicate by canonical video ID, autofill metadata, and log it.
 
 ## What it does
 
 - Logs dated screenings, rewatches, half-star ratings (0.5 to 5.0), likes, spoiler-curtained reviews, and watchlists against SQLite.
 - Keeps accounts pseudonymous with handle and salted scrypt passphrase sign-up, zero email collection, private profile locks, and a Shift+D Discreet Mode toggle.
 - Hosts zero explicit imagery or video, rendering uniform typographic 35mm archive plates alongside 10-bucket rating histograms and RTA self-rating metadata.
-- Imports real film metadata on demand from Wikidata (no API key required) and supports manual submissions, ranked or unranked lists, anti-NCII and DMCA reporting, and one-click JSON or CSV export plus permanent account deletion.
+- Normalizes and deduplicates online links across Pornhub, XVideos, XNXX, xHamster, SpankBang, Eporner, RedTube, YouPorn, ManyVids, Clips4Sale, and generic HTTPS creator URLs by canonical video ID, with SSRF-safe metadata autofill and optional Wikidata lookup for movies.
 
 ## Verification
 

@@ -6,8 +6,8 @@ import { site } from '@/site.config';
 export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata({
-  title: 'About Goonerboxd',
-  description: 'Why Goonerboxd exists, how metadata-only cataloging works, and how the open-source AGPL-3.0 catalog is run.',
+  title: 'What is Goonerboxd',
+  description: 'Why Goonerboxd exists, how metadata-only logging works, and how the open-source AGPL-3.0 stack runs.',
   path: '/about',
 });
 
@@ -18,9 +18,9 @@ export default function AboutPage() {
     <>
       <section className="page-header">
         <div className="container">
-          <h1>About Goonerboxd</h1>
+          <h1>What is Goonerboxd</h1>
           <p className="lead">
-            A calm, open-source watch diary and reference catalog dedicated to adult cinema history and studio craft.
+            Letterboxd for the incognito tab, minus the sketchy popups and real-name snitching.
           </p>
         </div>
       </section>
@@ -28,36 +28,36 @@ export default function AboutPage() {
       <section className="section--tight">
         <div className="container prose">
           <p>
-            Mainstream film diaries hide adult releases behind opt-in filters, blur cover art on mobile devices, and
-            tie logging history to public social graphs. Legacy reference databases preserve credits well, yet lack
-            personal diaries, half-star rating curves, and curated lists. Goonerboxd closes that gap with a single
-            purpose-built web app.
+            Letterboxd hides adult entries behind buried toggles, blurs covers on mobile apps, skips modern studio and
+            creator scenes entirely, and sits right next to your coworkers and film-bro mutuals. Tube playlists vanish
+            every time a clip gets nuked, and old reference databases look like 1999 Excel sheets. Goonerboxd gives
+            your late-night watch history its own half-star diary, review feed, and list builder.
           </p>
 
-          <h2>Metadata only, by design</h2>
+          <h2>Metadata only, zero videos hosted</h2>
           <p>
-            Goonerboxd stores filmographic metadata, credits, ratings, lists, and written criticism in SQLite. We host
-            zero video files, zero image galleries, and zero third-party ad scripts. Every title renders as a uniform
-            typographic archive plate so the catalog loads fast and stays discreet.
+            Goonerboxd stores titles, credits, half-star ratings, lists, and SFW takes in SQLite. We host zero videos,
+            zero explicit thumbnails, and zero ad networks. Every entry renders as a crisp typographic card, and hitting
+            Shift+D swaps the whole tab into a fake Q4 Budget Sheet.
           </p>
 
-          <h2>Open source and portable</h2>
+          <h2>Open source and zero fake data</h2>
           <p>
-            The entire codebase is licensed under GNU AGPL v3.0 at{' '}
+            The code is public under GNU AGPL v3.0 at{' '}
             <a href={site.repoUrl} rel="noreferrer">
               github.com/jukefr/goonerboxd
             </a>
-            . Today the live index holds {stats.titles} cataloged titles, {stats.people} linked directors and
-            performers, and {stats.logs} diary logs. Every member can export their full history to JSON or CSV in one
-            click.
+            . Nothing is pre-filled with fake reviews or dummy accounts. Right now the live database holds{' '}
+            {stats.titles} titles, {stats.people} linked creators and directors, and {stats.logs} diary logs. Export
+            your whole logbook to CSV or JSON whenever you want.
           </p>
 
           <div className="inline-row">
-            <Link className="btn btn--primary" href="/films">
-              Explore the catalog
+            <Link className="btn btn--primary" href="/submit">
+              Drop a title
             </Link>
             <Link className="btn btn--quiet" href="/privacy">
-              Read privacy rules
+              How privacy works
             </Link>
           </div>
         </div>

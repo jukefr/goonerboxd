@@ -28,7 +28,7 @@ const barlow = Barlow({
 export const metadata: Metadata = {
   metadataBase: new URL(site.domain),
   title: {
-    default: `${site.name}: Adult Cinema Watch Diary and Catalog`,
+    default: `${site.name}: Letterboxd for the Incognito Tab`,
     template: `%s | ${site.name}`,
   },
   description: site.description,

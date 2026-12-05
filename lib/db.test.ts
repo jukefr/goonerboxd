@@ -33,6 +33,7 @@ import {
   updateUserProfile,
 } from './db';
 import { formatAvgRating, formatRuntime, formatStars, slugify } from './metadata';
+import { isPrivateOrReservedIp, normalizeSourceUrl, parseHtmlMetadata } from './url-normalize';
 import { parseWikidataEntities } from './wikidata';
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'goonerboxd-test-'));
@@ -54,6 +55,39 @@ describe('metadata and wikidata helpers', () => {
     expect(formatRuntime(84)).toBe('1h 24m');
     expect(formatRuntime(45)).toBe('45 min');
     expect(slugify('Café Flesh (1982)')).toBe('cafe-flesh-1982');
+  });
+
+  test('normalizes tube URLs across mobile/locale subdomains, strips tracking params, blocks SSRF, and parses metadata', () => {
+    const ph1 = normalizeSourceUrl('https://fr.pornhub.com/view_video.php?viewkey=ph64abc123&utm_source=reddit&t=42');
+    const ph2 = normalizeSourceUrl('https://m.pornhub.com/view_video.php?viewkey=ph64abc123&pkey=999');
+    expect(ph1.normalized?.canonicalKey).toBe('pornhub:ph64abc123');
+    expect(ph2.normalized?.canonicalKey).toBe('pornhub:ph64abc123');
+    expect(ph1.normalized?.sourceHost).toBe('pornhub.com');
+
+    const xv = normalizeSourceUrl('https://www.xvideos.com/video.khd9876/late_night_clip?ref=share');
+    expect(xv.normalized?.canonicalKey).toBe('xvideos:khd9876');
+    expect(xv.normalized?.slugTitle).toBe('Late Night Clip');
+
+    const xh = normalizeSourceUrl('https://m.xhamster.com/videos/midnight-scene-xhAbCdE');
+    expect(xh.normalized?.canonicalKey).toBe('xhamster:xhabcde');
+
+    const sb = normalizeSourceUrl('https://la.spankbang.com/9abcd/video/example+clip');
+    expect(sb.normalized?.canonicalKey).toBe('spankbang:9abcd');
+
+    expect(normalizeSourceUrl('http://127.0.0.1:3000/secret').error).toBeTruthy();
+    expect(normalizeSourceUrl('javascript:alert(1)').error).toBeTruthy();
+    expect(isPrivateOrReservedIp('127.0.0.1')).toBe(true);
+    expect(isPrivateOrReservedIp('10.0.0.5')).toBe(true);
+    expect(isPrivateOrReservedIp('192.168.1.1')).toBe(true);
+    expect(isPrivateOrReservedIp('::1')).toBe(true);
+    expect(isPrivateOrReservedIp('1.1.1.1')).toBe(false);
+
+    const html = `<html><head><title>Neon Studio Session - Pornhub.com</title><script type="application/ld+json">{"@type":"VideoObject","name":"Neon Studio Session","duration":"PT18M30S","uploadDate":"2026-03-14","author":{"name":"StudioChannel"}}</script></head></html>`;
+    const meta = parseHtmlMetadata(html, ph1.normalized!);
+    expect(meta.title).toBe('Neon Studio Session');
+    expect(meta.runtimeMin).toBe(19);
+    expect(meta.year).toBe(2026);
+    expect(meta.creator).toBe('StudioChannel');
   });
 
   test('parses Wikidata film claims into structured candidates', () => {
@@ -112,6 +146,31 @@ describe('clean empty database and full user lifecycle', () => {
     const goodLogin = loginUser({ handle: 'cinephile_test', passphrase: 'correct-horse-battery' });
     expect(goodLogin.user?.id).toBe(reg.user!.id);
     deleteSession(goodLogin.token);
+
+    // Submit online clip with URL and verify cross-subdomain duplicate prevention
+    const clip1 = createTitle({
+      title: 'Midnight Studio Clip',
+      sourceUrl: 'https://www.pornhub.com/view_video.php?viewkey=ph99test01&utm_source=x',
+      format: 'scene',
+      runtimeMin: 18,
+      director: 'StudioChannel',
+      tags: ['verified', 'pov'],
+      userId: reg.user!.id,
+    });
+    expect(clip1.error).toBeUndefined();
+    expect(clip1.title?.sourceHost).toBe('pornhub.com');
+    expect(clip1.title?.canonicalKey).toBe('pornhub:ph99test01');
+
+    const dupClip = createTitle({
+      title: 'Same Clip From Mobile Link',
+      sourceUrl: 'https://m.pornhub.com/view_video.php?viewkey=ph99test01&t=55',
+      format: 'scene',
+      userId: reg.user!.id,
+    });
+    expect(dupClip.duplicate?.id).toBe(clip1.title!.id);
+    expect(dupClip.error).toBeTruthy();
+
+    expect(listTitles({ site: 'pornhub.com' }).length).toBe(1);
 
     // Submit two titles and verify automatic person & credit linking + filters
     const t1 = createTitle({

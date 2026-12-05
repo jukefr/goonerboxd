@@ -25,11 +25,11 @@ export default function OpenGraphImage() {
           <div style={{ fontSize: 28, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#e69b3a' }}>
             {site.name}
           </div>
-          <div style={{ fontSize: 20, color: '#b5afa4' }}>18+ Metadata Catalog</div>
+          <div style={{ fontSize: 20, color: '#b5afa4' }}>18+ Metadata Only</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ fontSize: 82, fontWeight: 700, lineHeight: 1.0, letterSpacing: '-0.02em' }}>
-            LOG, RATE &amp; REVIEW ADULT CINEMA
+          <div style={{ fontSize: 80, fontWeight: 700, lineHeight: 1.0, letterSpacing: '-0.02em' }}>
+            RATE YOUR WATCH HISTORY. ZERO SHAME.
           </div>
           <div style={{ fontSize: 28, color: '#cfc9be', maxWidth: 880, lineHeight: 1.35 }}>
             {site.tagline}
@@ -46,7 +46,7 @@ export default function OpenGraphImage() {
           }}
         >
           <span>porn.juke.fr</span>
-          <span>Half-star diary · Curated lists · Zero explicit media</span>
+          <span>Half-star takes, burner accounts, zero hosted videos</span>
         </div>
       </div>
     ),

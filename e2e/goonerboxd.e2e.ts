@@ -36,64 +36,68 @@ test('all public routes render cleanly with zero axe violations and no horizonta
   }
 });
 
-test('interactive age notice and discreet mode toggle cleanly', async ({ page }) => {
+test('interactive age notice and boss key toggle cleanly', async ({ page }) => {
   await page.goto('/', { waitUntil: 'load' });
 
-  const ageBtn = page.getByRole('button', { name: 'I am 18 or older' });
+  const ageBtn = page.getByRole('button', { name: 'Yeah I am 18+' });
   await expect(ageBtn).toBeVisible();
   await ageBtn.click();
   await expect(ageBtn).toBeHidden();
 
-  const discreetBtn = page.getByRole('button', { name: /discreet/i });
-  await discreetBtn.click();
-  await expect(page.locator('.wordmark').first()).toHaveText('Archive Index');
-  await discreetBtn.click();
+  const bossBtn = page.getByRole('button', { name: /boss key/i });
+  await bossBtn.click();
+  await expect(page.locator('.wordmark').first()).toHaveText('Q4 Budget Sheet');
+  await bossBtn.click();
   await expect(page.locator('.wordmark').first()).toHaveText('Goonerboxd');
 });
 
-test('full pseudonymous signup, title submission, half-star review, filmography, and deletion flow', async ({
+test('full burner signup, title submission, half-star take, creator page, and deletion flow', async ({
   page,
 }) => {
   const uniqueHandle = `e2e_${Date.now().toString(36).slice(-6)}`;
 
   await page.goto('/account', { waitUntil: 'load' });
-  await page.getByLabel(/Handle/i).fill(uniqueHandle);
+  await page.getByLabel(/Burner handle/i).fill(uniqueHandle);
   await page.getByLabel(/Passphrase/i).fill('e2e-test-passphrase-2026');
   await page.getByRole('checkbox', { name: /at least 18/i }).check();
-  await page.getByRole('button', { name: 'Create pseudonymous account' }).click();
+  await page.getByRole('button', { name: 'Create burner account' }).click();
   await expect(page.getByRole('heading', { name: new RegExp(`@${uniqueHandle}`) })).toBeVisible();
 
-  // Submit a real catalog entry
+  // Submit an online clip link (no synopsis needed when link is attached)
+  const uniqueKey = `phe2e${Date.now().toString(36).slice(-6)}`;
   await page.goto('/submit', { waitUntil: 'load' });
-  await page.getByLabel('Title', { exact: true }).fill('Cafe Flesh');
-  await page.getByLabel('Release year').fill('1982');
-  await page.getByLabel('Studio or label').fill('VCA Pictures');
-  await page.getByLabel('Director').fill('Stephen Sayadian');
-  await page.getByLabel(/Credited performers/i).fill('Michelle Bauer');
-  await page.getByLabel(/Tags/i).fill('sci-fi, 35mm');
-  await page.getByLabel(/Editorial synopsis/i).fill(
-    'Post-apocalyptic punk cabaret feature with stark chiaroscuro lighting and electronic score.',
-  );
-  await page.getByRole('checkbox', { name: /legal, consenting adult/i }).check();
-  await page.getByRole('button', { name: 'Add to catalog' }).click();
+  await page.getByLabel(/Direct link/i).fill(`https://fr.pornhub.com/view_video.php?viewkey=${uniqueKey}&utm_source=test`);
+  await page.getByLabel('Title', { exact: true }).fill('Late Night Studio Session');
+  await page.getByLabel(/Channel, uploader, or director/i).fill('NightChannel');
+  await page.getByLabel(/Creators \/ cast/i).fill('Creator Alpha');
+  await page.getByLabel(/Tags/i).fill('pov, verified');
+  await page.getByRole('checkbox', { name: /legal, consenting 18\+/i }).check();
+  await page.getByRole('button', { name: 'Drop into stash' }).click();
 
-  await expect(page).toHaveURL(/\/films\/cafe-flesh-1982/);
-  await expect(page.getByRole('heading', { name: 'Cafe Flesh' })).toBeVisible();
+  await expect(page).toHaveURL(/\/films\/late-night-studio-session/);
+  await expect(page.getByRole('heading', { name: 'Late Night Studio Session' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Open on pornhub\.com/i })).toBeVisible();
   await assertNoAxeViolations(page);
 
   // Rate 4.5 stars and write spoiler-flagged review
   await page.getByRole('button', { name: '4.5', exact: true }).click();
-  await page.getByLabel(/Review/i).fill('Sharp lighting contrast and stark punk cabaret pacing throughout.');
+  await page.getByLabel(/Your take/i).fill('Clean camera work and solid pacing from start to finish.');
   await page.getByRole('checkbox', { name: /Contains spoilers/i }).check();
-  await page.getByRole('button', { name: 'Save diary entry' }).click();
+  await page.getByRole('button', { name: 'Post to logbook' }).click();
 
-  await expect(page.getByText(/Logged Cafe Flesh/i)).toBeVisible();
+  await expect(page.getByText(/Logged Late Night Studio Session/i)).toBeVisible();
   await page.getByRole('button', { name: 'Reveal review' }).first().click();
-  await expect(page.getByText(/Sharp lighting contrast/i)).toBeVisible();
+  await expect(page.getByText(/Clean camera work/i)).toBeVisible();
 
-  // Verify linked director filmography page
-  await page.goto('/people/stephen-sayadian', { waitUntil: 'load' });
-  await expect(page.getByRole('heading', { name: 'Stephen Sayadian' })).toBeVisible();
+  // Verify duplicate link detection on Home page using mobile URL variant
+  await page.goto('/', { waitUntil: 'load' });
+  await page.getByLabel(/Paste video or scene URL/i).fill(`https://m.pornhub.com/view_video.php?viewkey=${uniqueKey}&t=42`);
+  await page.getByRole('button', { name: 'Check link' }).click();
+  await expect(page.getByText(/Already in the stash: Late Night Studio Session/i)).toBeVisible();
+
+  // Verify linked channel page
+  await page.goto('/people/nightchannel', { waitUntil: 'load' });
+  await expect(page.getByRole('heading', { name: 'NightChannel' })).toBeVisible();
   await assertNoAxeViolations(page);
 
   // Verify profile and delete account cleanly
@@ -103,5 +107,5 @@ test('full pseudonymous signup, title submission, half-star review, filmography,
   await page.goto('/account', { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Delete my account' }).click();
   await page.getByRole('button', { name: 'Confirm permanent deletion' }).click();
-  await expect(page.getByRole('button', { name: 'Create pseudonymous account' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create burner account' })).toBeVisible();
 });

@@ -12,6 +12,7 @@ import {
 } from './auth';
 import { slugify } from './metadata';
 import { dbFilePath } from './paths';
+import { normalizeSourceUrl } from './url-normalize';
 import type {
   CatalogStats,
   ListDetail,
@@ -208,6 +209,23 @@ function migrate(db: DatabaseSync) {
     }
   };
 
+  // Safe additive column migrations for existing databases
+  const addColumnIfMissing = (table: string, col: string, def: string) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === col)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    }
+  };
+  addColumnIfMissing('titles', 'source_url', "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing('titles', 'source_host', "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing('titles', 'canonical_key', "TEXT NOT NULL DEFAULT ''");
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_titles_canonical_key
+      ON titles(canonical_key)
+      WHERE canonical_key != '';
+    CREATE INDEX IF NOT EXISTS idx_titles_source_host ON titles(source_host);
+  `);
+
   // Remove any previously seeded placeholder curator accounts, reviews, and starter lists on live DBs
   runOnce('2026_12_05_purge_seed_fake_activity', () => {
     db.prepare(`UPDATE titles SET created_by = NULL WHERE created_by IN ('usr_archivist', 'usr_celluloid', 'usr_midnight')`).run();
@@ -257,6 +275,9 @@ function rowToTitle(row: Record<string, unknown>): TitleWithStats {
     synopsis: String(row.synopsis ?? ''),
     awards: String(row.awards ?? ''),
     catalogCode: String(row.catalog_code ?? ''),
+    sourceUrl: String(row.source_url ?? ''),
+    sourceHost: String(row.source_host ?? ''),
+    canonicalKey: String(row.canonical_key ?? ''),
     tags: parseJson<string[]>(row.tags_json, []),
     performers: parseJson<string[]>(row.performers_json, []),
     createdBy: row.created_by ? String(row.created_by) : null,
@@ -325,6 +346,7 @@ export interface ListTitlesFilter {
   format?: string;
   decade?: string;
   studio?: string;
+  site?: string;
   tag?: string;
   sort?: 'rated' | 'popular' | 'newest' | 'oldest' | 'title';
   limit?: number;
@@ -338,9 +360,9 @@ export function listTitles(filter: ListTitlesFilter = {}): TitleWithStats[] {
   if (filter.q && filter.q.trim()) {
     const like = `%${filter.q.trim().toLowerCase()}%`;
     where.push(
-      `(lower(t.title) LIKE ? OR lower(t.director) LIKE ? OR lower(t.studio) LIKE ? OR lower(t.performers_json) LIKE ? OR lower(t.tags_json) LIKE ? OR lower(t.synopsis) LIKE ?)`,
+      `(lower(t.title) LIKE ? OR lower(t.director) LIKE ? OR lower(t.studio) LIKE ? OR lower(t.source_host) LIKE ? OR lower(t.performers_json) LIKE ? OR lower(t.tags_json) LIKE ? OR lower(t.synopsis) LIKE ?)`,
     );
-    params.push(like, like, like, like, like, like);
+    params.push(like, like, like, like, like, like, like);
   }
   if (filter.format && ['feature', 'scene', 'anthology', 'indie', 'documentary'].includes(filter.format)) {
     where.push('t.format = ?');
@@ -354,6 +376,10 @@ export function listTitles(filter: ListTitlesFilter = {}): TitleWithStats[] {
   if (filter.studio && filter.studio.trim()) {
     where.push('lower(t.studio) = ?');
     params.push(filter.studio.trim().toLowerCase());
+  }
+  if (filter.site && filter.site.trim()) {
+    where.push('lower(t.source_host) = ?');
+    params.push(filter.site.trim().toLowerCase());
   }
   if (filter.tag && filter.tag.trim()) {
     where.push('lower(t.tags_json) LIKE ?');
@@ -399,6 +425,16 @@ export function getTitleById(id: string): TitleWithStats | null {
   return row ? rowToTitle(row) : null;
 }
 
+export function getTitleByCanonicalKey(canonicalKey: string): TitleWithStats | null {
+  const clean = canonicalKey.trim().toLowerCase();
+  if (!clean) return null;
+  const db = getDb();
+  const row = db
+    .prepare(`${TITLE_STATS_SELECT} WHERE t.canonical_key = ? LIMIT 1`)
+    .get(clean) as Record<string, unknown> | undefined;
+  return row ? rowToTitle(row) : null;
+}
+
 export function getRatingHistogram(titleId: string): RatingBucket[] {
   const db = getDb();
   const rows = db
@@ -430,11 +466,14 @@ export function getRatingHistogram(titleId: string): RatingBucket[] {
   return buckets;
 }
 
-export function getTitleFacets(): { studios: string[]; tags: string[]; decades: number[] } {
+export function getTitleFacets(): { studios: string[]; sites: string[]; tags: string[]; decades: number[] } {
   const db = getDb();
   const studioRows = db
     .prepare("SELECT DISTINCT studio FROM titles WHERE trim(studio) != '' ORDER BY lower(studio) ASC")
     .all() as Array<{ studio: string }>;
+  const siteRows = db
+    .prepare("SELECT DISTINCT source_host FROM titles WHERE trim(source_host) != '' ORDER BY lower(source_host) ASC")
+    .all() as Array<{ source_host: string }>;
   const yearRows = db.prepare('SELECT DISTINCT (year / 10) * 10 AS decade FROM titles ORDER BY decade DESC').all() as Array<{
     decade: number;
   }>;
@@ -453,6 +492,7 @@ export function getTitleFacets(): { studios: string[]; tags: string[]; decades: 
 
   return {
     studios: studioRows.map((r) => r.studio),
+    sites: siteRows.map((r) => r.source_host),
     decades: yearRows.map((r) => Number(r.decade)),
     tags,
   };
@@ -575,44 +615,73 @@ export function getPersonBySlug(slug: string): { person: PersonSummary; credits:
 
 export interface CreateTitleInput {
   title: string;
-  year: number;
-  format: TitleFormat;
-  runtimeMin: number;
-  studio: string;
-  director: string;
-  country: string;
-  language: string;
-  synopsis: string;
-  awards: string;
-  tags: string[];
-  performers: string[];
+  year?: number;
+  format?: TitleFormat;
+  runtimeMin?: number;
+  studio?: string;
+  director?: string;
+  country?: string;
+  language?: string;
+  synopsis?: string;
+  awards?: string;
+  sourceUrl?: string;
+  tags?: string[];
+  performers?: string[];
   userId: string;
 }
 
-export function createTitle(input: CreateTitleInput): { title?: TitleWithStats; error?: string } {
+export function createTitle(
+  input: CreateTitleInput,
+): { title?: TitleWithStats; duplicate?: TitleWithStats; error?: string } {
   const title = input.title.trim();
   if (title.length < 2 || title.length > 140) {
     return { error: 'Title must be between 2 and 140 characters.' };
   }
-  const year = Math.floor(Number(input.year));
-  if (!Number.isFinite(year) || year < 1920 || year > new Date().getFullYear() + 1) {
-    return { error: 'Release year must be between 1920 and next year.' };
-  }
-  const validFormats: TitleFormat[] = ['feature', 'scene', 'anthology', 'indie', 'documentary'];
-  const format: TitleFormat = validFormats.includes(input.format) ? input.format : 'feature';
-  const runtimeMin = Math.max(0, Math.min(600, Math.floor(Number(input.runtimeMin) || 0)));
-  const studio = input.studio.trim().slice(0, 100);
-  const director = input.director.trim().slice(0, 100);
-  const country = input.country.trim().slice(0, 80) || 'United States';
-  const language = input.language.trim().slice(0, 60) || 'English';
-  const synopsis = input.synopsis.trim().slice(0, 1000);
-  const awards = input.awards.trim().slice(0, 200);
-  if (synopsis.length < 20) {
-    return { error: 'Add a short, non-explicit editorial synopsis (at least 20 characters).' };
+  const currentYear = new Date().getFullYear();
+  const yearRaw = input.year ? Math.floor(Number(input.year)) : currentYear;
+  const year = Number.isFinite(yearRaw) && yearRaw >= 1920 && yearRaw <= currentYear + 1 ? yearRaw : currentYear;
+
+  let sourceUrl = '';
+  let sourceHost = '';
+  let canonicalKey = '';
+  let platformStudio = '';
+  if (input.sourceUrl && input.sourceUrl.trim()) {
+    const res = normalizeSourceUrl(input.sourceUrl);
+    if (res.error || !res.normalized) {
+      return { error: res.error ?? 'Invalid source URL.' };
+    }
+    sourceUrl = res.normalized.canonicalUrl;
+    sourceHost = res.normalized.sourceHost;
+    canonicalKey = res.normalized.canonicalKey;
+    platformStudio = res.normalized.platformName;
+
+    const existing = getTitleByCanonicalKey(canonicalKey);
+    if (existing) {
+      return {
+        duplicate: existing,
+        error: 'That link is already in the stash. Rate or review the existing entry instead.',
+      };
+    }
   }
 
-  const tags = [...new Set(input.tags.map((t) => slugify(t)).filter(Boolean))].slice(0, 10);
-  const performers = [...new Set(input.performers.map((p) => p.trim()).filter((p) => p.length >= 2))].slice(0, 15);
+  const validFormats: TitleFormat[] = ['feature', 'scene', 'anthology', 'indie', 'documentary'];
+  const format: TitleFormat = input.format && validFormats.includes(input.format) ? input.format : 'scene';
+  const runtimeMin = Math.max(0, Math.min(600, Math.floor(Number(input.runtimeMin) || 0)));
+  const studio = (input.studio?.trim() || platformStudio).slice(0, 100);
+  const director = (input.director ?? '').trim().slice(0, 100);
+  const country = (input.country ?? '').trim().slice(0, 80);
+  const language = (input.language ?? '').trim().slice(0, 60) || 'English';
+  const synopsis = (input.synopsis ?? '').trim().slice(0, 1000);
+  const awards = (input.awards ?? '').trim().slice(0, 200);
+  if (!sourceUrl && synopsis.length < 10) {
+    return { error: 'Add either a direct video URL or a short rundown (at least 10 characters).' };
+  }
+
+  const tags = [...new Set((input.tags ?? []).map((t) => slugify(t)).filter(Boolean))].slice(0, 10);
+  const performers = [...new Set((input.performers ?? []).map((p) => p.trim()).filter((p) => p.length >= 2))].slice(
+    0,
+    15,
+  );
 
   const db = getDb();
   let slug = slugify(`${title}-${year}`);
@@ -631,8 +700,8 @@ export function createTitle(input: CreateTitleInput): { title?: TitleWithStats; 
     db.prepare(
       `INSERT INTO titles (
         id, slug, title, year, format, runtime_min, studio, director, country, language,
-        synopsis, awards, catalog_code, tags_json, performers_json, created_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        synopsis, awards, catalog_code, source_url, source_host, canonical_key, tags_json, performers_json, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       slug,
@@ -647,6 +716,9 @@ export function createTitle(input: CreateTitleInput): { title?: TitleWithStats; 
       synopsis,
       awards,
       catalogCode,
+      sourceUrl,
+      sourceHost,
+      canonicalKey,
       JSON.stringify(tags),
       JSON.stringify(performers),
       input.userId,

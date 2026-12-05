@@ -84,16 +84,16 @@ try {
     JSON.stringify(health),
   );
 
-  await checkPage('/', 'Adult cinema, cataloged and logged.');
-  await checkPage('/films', 'Film &amp; scene catalog');
-  await checkPage('/lists', 'Curated lists');
-  await checkPage('/people', 'Performers &amp; directors');
-  await checkPage('/diary', 'Watch diary');
-  await checkPage('/submit', 'Submit a catalog entry');
-  await checkPage('/account', 'Pseudonymous account');
-  await checkPage('/about', 'About Goonerboxd');
-  await checkPage('/privacy', 'Privacy &amp; data ownership');
-  await checkPage('/policy', '18+ content &amp; takedown policy');
+  await checkPage('/', 'Rate your watch history. Zero shame.');
+  await checkPage('/films', 'The stash');
+  await checkPage('/lists', 'Lists &amp; canons');
+  await checkPage('/people', 'Creators &amp; directors');
+  await checkPage('/diary', 'The logbook');
+  await checkPage('/submit', 'Drop a link');
+  await checkPage('/account', 'Make a burner');
+  await checkPage('/about', 'What is Goonerboxd');
+  await checkPage('/privacy', 'Privacy &amp; receipts');
+  await checkPage('/policy', '18+ &amp; takedown rules');
 
   const sitemapRes = await fetch(`${BASE}/sitemap.xml`);
   const sitemapXml = await sitemapRes.text();
@@ -133,27 +133,56 @@ try {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: cookieHeader },
     body: JSON.stringify({
-      title: 'Cafe Flesh',
-      year: 1982,
-      format: 'feature',
-      runtimeMin: 74,
-      studio: 'VCA Pictures',
-      director: 'Stephen Sayadian',
-      country: 'United States',
-      language: 'English',
-      performers: ['Michelle Bauer'],
-      tags: ['sci-fi', '35mm'],
-      synopsis: 'Post-apocalyptic punk cabaret feature with chiaroscuro lighting and electronic score.',
+      title: 'Late Night Verified Clip',
+      sourceUrl: 'https://fr.pornhub.com/view_video.php?viewkey=phsmoke12345&utm_source=share',
+      year: 2026,
+      format: 'scene',
+      runtimeMin: 18,
+      studio: 'Pornhub',
+      director: 'CreatorChannel',
+      performers: ['Creator One'],
+      tags: ['pov', 'verified'],
       confirmAdultConsenting: true,
     }),
   });
   const subJson = await subRes.json();
   const titleId = subJson.title?.id;
   const titleSlug = subJson.title?.slug;
-  assert('POST /api/titles publishes entry', subRes.status === 201 && Boolean(titleId), JSON.stringify(subJson));
+  assert(
+    'POST /api/titles publishes online link with canonical dedup key',
+    subRes.status === 201 && Boolean(titleId) && subJson.title?.canonicalKey === 'pornhub:phsmoke12345',
+    JSON.stringify(subJson),
+  );
 
-  await checkPage(`/films/${titleSlug}`, 'Cafe Flesh');
-  await checkPage('/people/stephen-sayadian', 'Stephen Sayadian');
+  // Lookup mobile duplicate URL -> must return duplicate status without creating a second record
+  const lookupDup = await fetch(`${BASE}/api/lookup-url`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      url: 'https://m.pornhub.com/view_video.php?viewkey=phsmoke12345&t=99',
+      skipFetch: true,
+    }),
+  });
+  const lookupDupJson = await lookupDup.json();
+  assert(
+    'POST /api/lookup-url detects mobile/locale duplicate by video ID',
+    lookupDup.status === 200 && lookupDupJson.status === 'duplicate' && lookupDupJson.existing?.id === titleId,
+    JSON.stringify(lookupDupJson),
+  );
+
+  const dupSubmit = await fetch(`${BASE}/api/titles`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: cookieHeader },
+    body: JSON.stringify({
+      title: 'Duplicate Clip Attempt',
+      sourceUrl: 'https://www.pornhub.com/view_video.php?viewkey=phsmoke12345',
+      confirmAdultConsenting: true,
+    }),
+  });
+  assert('POST /api/titles rejects duplicate URL with 409', dupSubmit.status === 409, `status ${dupSubmit.status}`);
+
+  await checkPage(`/films/${titleSlug}`, 'Late Night Verified Clip');
+  await checkPage('/people/creatorchannel', 'CreatorChannel');
 
   const wlRes = await fetch(`${BASE}/api/watchlist`, {
     method: 'POST',
@@ -186,7 +215,7 @@ try {
   const csvText = await exportCsvRes.text();
   assert(
     'GET /api/export?format=csv includes logged title',
-    exportCsvRes.status === 200 && csvText.includes('Cafe Flesh'),
+    exportCsvRes.status === 200 && csvText.includes('Late Night Verified Clip'),
     csvText.slice(0, 120),
   );
 

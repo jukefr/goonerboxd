@@ -7,7 +7,8 @@ Goonerboxd is a server-rendered Next.js 16 web application running on Bun with a
 - `app/`: App Router pages, `sitemap.ts`, `robots.ts`, `opengraph-image.tsx`, and JSON API routes under `app/api/`.
 - `components/`: Shared UI primitives, 35mm typographic archive plates, half-star rating picker, review cards with spoiler curtains, and account/list/submission desks.
 - `lib/db.ts`: SQLite connection manager, schema initialization, versioned `runOnce()` migrations, and all parameterized queries (zero pre-seeded dummy rows).
-- `lib/wikidata.ts`: Live Wikidata search and entity claim parser (`GET /api/import/wikidata`) for prefilling real film titles, release years, directors, studios, runtimes, and cast with no API key required.
+- `lib/url-normalize.ts`: Canonical URL normalizer and per-platform video ID extractor (Pornhub, XVideos, XNXX, xHamster, SpankBang, Eporner, RedTube, YouPorn, ManyVids, Clips4Sale, generic HTTPS) plus SSRF-hardened HTML/JSON-LD metadata extractor (`POST /api/lookup-url`).
+- `lib/wikidata.ts`: Optional Wikidata search and entity claim parser (`GET /api/import/wikidata`) for classic feature films without a tube URL.
 - `lib/auth.ts` and `lib/session.ts`: Salted `scrypt` passphrase hashing, constant-time comparison, SHA-256 hashed server-side session tokens, and `HttpOnly` cookies.
 - `lib/cookies.ts`: Client-safe cookie name constants separated from `next/headers`.
 

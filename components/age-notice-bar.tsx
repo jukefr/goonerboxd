@@ -14,17 +14,17 @@ export function AgeNoticeBar({ initialConfirmed }: { initialConfirmed: boolean }
   }
 
   return (
-    <aside className="age-bar" aria-label="18+ catalog notice">
+    <aside className="age-bar" aria-label="18+ notice">
       <div className="container age-bar__inner">
         <p>
-          18+ adult cinema metadata catalog. No explicit imagery or video is hosted on this site.
+          18+ only. Strictly titles, half-star ratings, and takes. Zero videos or explicit pics are hosted here.
         </p>
         <div className="inline-row">
           <button type="button" className="btn btn--quiet" onClick={confirmAdult}>
-            I am 18 or older
+            Yeah I am 18+
           </button>
           <a className="btn btn--quiet" href="https://www.wikipedia.org">
-            Leave site
+            Get me out
           </a>
         </div>
       </div>

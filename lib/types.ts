@@ -16,6 +16,9 @@ export interface TitleRecord {
   synopsis: string;
   awards: string;
   catalogCode: string;
+  sourceUrl: string;
+  sourceHost: string;
+  canonicalKey: string;
   tags: string[];
   performers: string[];
   createdBy: string | null;

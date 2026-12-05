@@ -19,12 +19,12 @@ export function CreateListForm({ user, titles }: { user: UserPublic | null; titl
   if (!user) {
     return (
       <div className="panel">
-        <h2>Start a curated list</h2>
+        <h2>Build a list</h2>
         <p className="muted">
-          Sign in with a pseudonymous handle to publish ranked canons, studio guides, or private watch queues.
+          Sign in with a zero-email burner handle to drop ranked canons, trope indexes, or private rotations.
         </p>
         <Link className="btn btn--primary" href="/account">
-          Sign in or join
+          Make a burner or sign in
         </Link>
       </div>
     );
@@ -64,25 +64,25 @@ export function CreateListForm({ user, titles }: { user: UserPublic | null; titl
 
   return (
     <form className="panel" onSubmit={handleCreate}>
-      <h2>New list</h2>
+      <h2>Build a list</h2>
       <div className="field">
         <label htmlFor="list-title">List title</label>
         <input
           id="list-title"
           required
           className="input"
-          placeholder="Best 1980s Synth-Scored Features"
+          placeholder="Peak Late-Night Rotation"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
       </div>
 
       <div className="field">
-        <label htmlFor="list-desc">Description</label>
+        <label htmlFor="list-desc">Vibe or rules</label>
         <textarea
           id="list-desc"
           className="textarea"
-          placeholder="Scope, curation criteria, or era notes..."
+          placeholder="What connects these picks..."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
