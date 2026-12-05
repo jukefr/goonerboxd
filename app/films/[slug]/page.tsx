@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
+import { EditTitlePanel } from '@/components/edit-title-panel';
 import { FilmActionsPanel } from '@/components/film-actions-panel';
 import {
   getCreditsForTitle,
@@ -49,6 +50,8 @@ export default async function FilmDetailPage({ params }: { params: Promise<{ slu
   const maxBucket = Math.max(1, ...histogram.map((b) => b.count));
   const directors = credits.filter((c) => c.role === 'director');
   const performers = credits.filter((c) => c.role === 'performer');
+  const isLongTitle = title.title.length > 52;
+  const canEdit = Boolean(viewer && title.createdBy === viewer.id);
 
   return (
     <div className="container">
@@ -60,7 +63,9 @@ export default async function FilmDetailPage({ params }: { params: Promise<{ slu
               <span className="num">{title.year}</span>
             </div>
             <div className="stack-sm">
-              <p className="film-plate-large__title discreet-mask">{title.title}</p>
+              <p className={`film-plate-large__title discreet-mask${isLongTitle ? ' film-plate-large__title--long' : ''}`}>
+                {title.title}
+              </p>
               <p className="muted">
                 {title.studio || 'Independent'} ({title.format})
               </p>
@@ -103,7 +108,7 @@ export default async function FilmDetailPage({ params }: { params: Promise<{ slu
 
         <div className="film-detail__main">
           <div className="film-detail__head">
-            <h1>{title.title}</h1>
+            <h1 className={isLongTitle ? 'title--long' : undefined}>{title.title}</h1>
             <div className="film-detail__byline">
               <span className="num">{title.year}</span>
               <span>{title.sourceHost || title.studio || 'Online'}</span>
@@ -124,6 +129,8 @@ export default async function FilmDetailPage({ params }: { params: Promise<{ slu
               </a>
             </div>
           )}
+
+          {canEdit && <EditTitlePanel title={title} />}
 
           {title.synopsis && <p className="lead">{title.synopsis}</p>}
 

@@ -435,6 +435,7 @@ export function SubmitTitleForm({
                 id="sub-title"
                 name="title"
                 required
+                maxLength={320}
                 className="input"
                 placeholder="Video, scene, or release title"
                 value={title}

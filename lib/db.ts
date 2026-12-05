@@ -634,8 +634,8 @@ export function createTitle(
   input: CreateTitleInput,
 ): { title?: TitleWithStats; duplicate?: TitleWithStats; error?: string } {
   const title = input.title.trim();
-  if (title.length < 2 || title.length > 140) {
-    return { error: 'Title must be between 2 and 140 characters.' };
+  if (title.length < 2 || title.length > 320) {
+    return { error: 'Title must be between 2 and 320 characters.' };
   }
   const currentYear = new Date().getFullYear();
   const yearRaw = input.year ? Math.floor(Number(input.year)) : currentYear;
@@ -684,7 +684,8 @@ export function createTitle(
   );
 
   const db = getDb();
-  let slug = slugify(`${title}-${year}`);
+  const baseSlug = slugify(title).slice(0, 72).replace(/-+$/, '') || 'entry';
+  let slug = `${baseSlug}-${year}`;
   if (db.prepare('SELECT 1 FROM titles WHERE slug = ?').get(slug)) {
     slug = `${slug}-${crypto.randomBytes(2).toString('hex')}`;
   }
@@ -758,6 +759,120 @@ export function createTitle(
   }
 
   return { title: getTitleById(id) ?? undefined };
+}
+
+export interface UpdateTitleInput {
+  title?: string;
+  year?: number;
+  format?: TitleFormat;
+  runtimeMin?: number;
+  studio?: string;
+  director?: string;
+  synopsis?: string;
+  tags?: string[];
+  performers?: string[];
+}
+
+export function updateTitleBySlug(
+  slug: string,
+  userId: string,
+  input: UpdateTitleInput,
+): { title?: TitleWithStats; error?: string; status?: number } {
+  const existing = getTitleBySlug(slug);
+  if (!existing) return { error: 'Title not found.', status: 404 };
+  if (existing.createdBy !== userId) {
+    return { error: 'Only the burner who dropped this entry can edit it.', status: 403 };
+  }
+
+  const title = input.title !== undefined ? input.title.trim() : existing.title;
+  if (title.length < 2 || title.length > 320) {
+    return { error: 'Title must be between 2 and 320 characters.', status: 400 };
+  }
+
+  const currentYear = new Date().getFullYear();
+  const yearRaw = input.year !== undefined ? Math.floor(Number(input.year)) : existing.year;
+  const year = Number.isFinite(yearRaw) && yearRaw >= 1920 && yearRaw <= currentYear + 1 ? yearRaw : existing.year;
+
+  const validFormats: TitleFormat[] = ['feature', 'scene', 'anthology', 'indie', 'documentary'];
+  const format: TitleFormat = input.format && validFormats.includes(input.format) ? input.format : existing.format;
+  const runtimeMin =
+    input.runtimeMin !== undefined
+      ? Math.max(0, Math.min(600, Math.floor(Number(input.runtimeMin) || 0)))
+      : existing.runtimeMin;
+  const studio = (input.studio !== undefined ? input.studio.trim() : existing.studio).slice(0, 100);
+  const director = (input.director !== undefined ? input.director.trim() : existing.director).slice(0, 100);
+  const synopsis = (input.synopsis !== undefined ? input.synopsis.trim() : existing.synopsis).slice(0, 1000);
+  if (!existing.sourceUrl && synopsis.length < 10) {
+    return { error: 'Synopsis must be at least 10 characters when no direct link is attached.', status: 400 };
+  }
+
+  const tags =
+    input.tags !== undefined
+      ? [...new Set(input.tags.map((t) => slugify(t)).filter(Boolean))].slice(0, 10)
+      : existing.tags;
+  const performers =
+    input.performers !== undefined
+      ? [...new Set(input.performers.map((p) => p.trim()).filter((p) => p.length >= 2))].slice(0, 15)
+      : existing.performers;
+
+  const db = getDb();
+  const ts = nowIso();
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(
+      `UPDATE titles
+       SET title = ?, year = ?, format = ?, runtime_min = ?, studio = ?, director = ?,
+           synopsis = ?, tags_json = ?, performers_json = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(
+      title,
+      year,
+      format,
+      runtimeMin,
+      studio,
+      director,
+      synopsis,
+      JSON.stringify(tags),
+      JSON.stringify(performers),
+      ts,
+      existing.id,
+    );
+
+    db.prepare('DELETE FROM title_credits WHERE title_id = ?').run(existing.id);
+
+    const ensureAndLink = (personName: string, role: PersonRole) => {
+      const pSlug = slugify(personName);
+      let person = db.prepare('SELECT id FROM people WHERE slug = ?').get(pSlug) as { id: string } | undefined;
+      if (!person) {
+        const pid = makeId('per');
+        const decade = `${Math.floor(year / 10) * 10}s`;
+        db.prepare(
+          `INSERT INTO people (id, slug, name, primary_role, era, bio, created_at) VALUES (?, ?, ?, ?, ?, '', ?)`,
+        ).run(pid, pSlug, personName, role, decade, ts);
+        person = { id: pid };
+      }
+      db.prepare('INSERT OR IGNORE INTO title_credits (title_id, person_id, role) VALUES (?, ?, ?)').run(
+        existing.id,
+        person.id,
+        role,
+      );
+    };
+
+    if (director) ensureAndLink(director, 'director');
+    for (const p of performers) ensureAndLink(p, 'performer');
+
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* ignore */
+    }
+    throw err;
+  }
+
+  return { title: getTitleById(existing.id) ?? undefined };
 }
 
 function rowToUser(row: Record<string, unknown>): UserPublic {

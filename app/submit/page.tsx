@@ -23,7 +23,7 @@ export default async function SubmitPage({
   const sp = await searchParams;
   const initialPrefill = {
     url: pickParam(sp.url, 600),
-    title: pickParam(sp.title, 140),
+    title: pickParam(sp.title, 320),
     studio: pickParam(sp.studio, 80),
     creator: pickParam(sp.creator, 80),
     performers: pickParam(sp.performers, 260),

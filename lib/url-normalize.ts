@@ -108,7 +108,7 @@ function humanizeSlug(slug: string): string {
     .replace(/\s+/g, ' ')
     .trim();
   if (!cleaned || /^\d+$/.test(cleaned)) return '';
-  return cleaned.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 120);
+  return cleaned.replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 240);
 }
 
 function stripSubdomain(host: string): string {
@@ -448,7 +448,7 @@ export function cleanPageTitle(raw: string, platformName: string): string {
   if (platformName && t.toLowerCase().endsWith(` - ${platformName.toLowerCase()}`)) {
     t = t.slice(0, -(platformName.length + 3)).trim();
   }
-  return t.slice(0, 140);
+  return t.slice(0, 320);
 }
 
 export function isBlockedOrGenericTitle(title: string, norm: NormalizedSourceUrl): boolean {

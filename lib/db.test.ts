@@ -30,6 +30,7 @@ import {
   removeTitleFromList,
   toggleReviewLike,
   toggleWatchlist,
+  updateTitleBySlug,
   updateUserProfile,
 } from './db';
 import { buildSubmitBookmarklet, sanitizeNextPath } from './bookmarklet';
@@ -182,9 +183,11 @@ describe('clean empty database and full user lifecycle', () => {
     expect(goodLogin.user?.id).toBe(reg.user!.id);
     deleteSession(goodLogin.token);
 
-    // Submit online clip with URL and verify cross-subdomain duplicate prevention
+    // Submit online clip with long 180+ char title and verify full preservation, capped slug, and creator edit
+    const longTitle =
+      'Late Night Extended Studio Session With Full Behind The Scenes Commentary, Dual Camera Angles, Natural Lighting, And Complete Unedited Ending Sequence Part One';
     const clip1 = createTitle({
-      title: 'Midnight Studio Clip',
+      title: longTitle,
       sourceUrl: 'https://www.pornhub.com/view_video.php?viewkey=ph99test01&utm_source=x',
       format: 'scene',
       runtimeMin: 18,
@@ -193,8 +196,18 @@ describe('clean empty database and full user lifecycle', () => {
       userId: reg.user!.id,
     });
     expect(clip1.error).toBeUndefined();
+    expect(clip1.title?.title).toBe(longTitle);
+    expect(clip1.title!.slug.length).toBeLessThanOrEqual(82);
     expect(clip1.title?.sourceHost).toBe('pornhub.com');
     expect(clip1.title?.canonicalKey).toBe('pornhub:ph99test01');
+
+    // Creator can update title; non-owner gets 403
+    const updatedClip = updateTitleBySlug(clip1.title!.slug, reg.user!.id, {
+      title: `${longTitle} (Remastered)`,
+    });
+    expect(updatedClip.error).toBeUndefined();
+    expect(updatedClip.title?.title).toBe(`${longTitle} (Remastered)`);
+    expect(updateTitleBySlug(clip1.title!.slug, 'usr_someone_else', { title: 'Hijack' }).status).toBe(403);
 
     const dupClip = createTitle({
       title: 'Same Clip From Mobile Link',

@@ -513,6 +513,15 @@ a:hover {
   color: var(--color-ink);
 }
 
+.plate-card__title--long {
+  font-size: var(--text-lg);
+  line-height: 1.16;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .plate-card__credit {
   font-size: var(--text-sm);
   color: var(--color-ink-2);
@@ -793,6 +802,11 @@ a:hover {
   min-width: 0;
 }
 
+.film-plate-large__title--long {
+  font-size: clamp(1.25rem, 2.1vw, 1.85rem);
+  line-height: 1.15;
+}
+
 .film-detail__main {
   display: flex;
   flex-direction: column;
@@ -802,6 +816,12 @@ a:hover {
 .film-detail__head h1 {
   font-size: var(--text-display);
   max-width: 24ch;
+}
+
+.film-detail__head h1.title--long {
+  font-size: clamp(1.65rem, 3vw, 2.4rem);
+  line-height: 1.14;
+  max-width: 40ch;
 }
 
 .film-detail__byline {

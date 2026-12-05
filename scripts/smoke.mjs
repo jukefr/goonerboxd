@@ -184,6 +184,20 @@ try {
   await checkPage(`/films/${titleSlug}`, 'Late Night Verified Clip');
   await checkPage('/people/creatorchannel', 'CreatorChannel');
 
+  const patchRes = await fetch(`${BASE}/api/titles/${titleSlug}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', cookie: cookieHeader },
+    body: JSON.stringify({
+      title: 'Late Night Verified Clip Extended Full Uncut Version With Long Title Beyond One Hundred Forty Characters To Verify Zero Truncation On Save',
+    }),
+  });
+  const patchJson = await patchRes.json();
+  assert(
+    'PATCH /api/titles/[slug] updates title beyond 140 chars without truncation',
+    patchRes.status === 200 && patchJson.title?.title?.endsWith('Zero Truncation On Save'),
+    JSON.stringify(patchJson),
+  );
+
   const wlRes = await fetch(`${BASE}/api/watchlist`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: cookieHeader },

@@ -20,7 +20,9 @@ export function FilmPlate({ title, rank }: { title: TitleWithStats; rank?: numbe
         </div>
 
         <div className="plate-card__body">
-          <p className="plate-card__title">{title.title}</p>
+          <p className={`plate-card__title${title.title.length > 52 ? ' plate-card__title--long' : ''}`}>
+            {title.title}
+          </p>
           <p className="plate-card__credit">{title.director || title.performers[0] || title.studio || FORMAT_LABELS[title.format]}</p>
         </div>
 
