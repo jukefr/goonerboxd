@@ -1,0 +1,33 @@
+# Example systemd unit for Goonerboxd.
+#
+#   sudo cp deploy/goonerboxd.service.example /etc/systemd/system/goonerboxd.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now goonerboxd
+
+[Unit]
+Description=Goonerboxd adult cinema catalog and diary
+After=network.target
+
+[Service]
+Type=simple
+User=deploy
+Group=deploy
+WorkingDirectory=/srv/goonerboxd/current
+EnvironmentFile=-/srv/goonerboxd/shared/.env
+Environment=NODE_ENV=production
+Environment=PORT=3400
+Environment=APP_DATA_DIR=/srv/goonerboxd/shared
+Environment=SITE_URL=https://porn.juke.fr
+ExecStart=/home/deploy/.bun/bin/bun run start -- -p 3400
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/srv/goonerboxd
+
+[Install]
+WantedBy=multi-user.target

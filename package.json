@@ -1,0 +1,36 @@
+{
+  "name": "goonerboxd",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test": "bun test ./lib",
+    "test:watch": "bun test --watch ./lib",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "copy-lint": "node scripts/copy-lint.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "verify": "bun run typecheck && bun run copy-lint && bun test && bun run build && bun run smoke && bun run test:e2e",
+    "audit": "node scripts/audit.mjs",
+    "deploy": "bash scripts/deploy.sh"
+  },
+  "dependencies": {
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,23 @@
+# Example Caddy site block for porn.juke.fr.
+#
+#   sudo cp deploy/Caddyfile.example /etc/caddy/conf.d/goonerboxd.caddy
+#   sudo systemctl reload caddy
+
+porn.juke.fr {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	@assets path /_next/static/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	reverse_proxy 127.0.0.1:3400 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
