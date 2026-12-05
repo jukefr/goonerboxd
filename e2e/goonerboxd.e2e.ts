@@ -28,7 +28,6 @@ const PUBLIC_ROUTES = [
   '/films',
   '/films/cafe-flesh',
   '/lists',
-  '/lists/golden-age-35mm-essentials',
   '/people',
   '/people/radley-metzger',
   '/diary',

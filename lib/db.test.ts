@@ -57,17 +57,18 @@ describe('metadata helpers', () => {
 });
 
 describe('seeded catalog and core workflows', () => {
-  test('seeds authentic historical and contemporary titles, people, reviews, and lists', () => {
+  test('seeds factual historical and contemporary titles and credits with zero dummy users, reviews, or lists', () => {
     const stats = getCatalogStats();
     expect(stats.titles).toBe(28);
-    expect(stats.lists).toBe(4);
-    expect(stats.reviews).toBeGreaterThanOrEqual(18);
+    expect(stats.lists).toBe(0);
+    expect(stats.reviews).toBe(0);
+    expect(stats.members).toBe(0);
     expect(stats.people).toBeGreaterThanOrEqual(30);
 
     const cafe = getTitleBySlug('cafe-flesh');
     expect(cafe).not.toBeNull();
     expect(cafe!.year).toBe(1982);
-    expect(cafe!.avgRating).toBeGreaterThan(0);
+    expect(cafe!.avgRating).toBeNull();
 
     const metzger = getPersonBySlug('radley-metzger');
     expect(metzger).not.toBeNull();
@@ -133,7 +134,7 @@ describe('seeded catalog and core workflows', () => {
     // Histogram reflects 4.5 star bucket (halfStars=9)
     const hist = getRatingHistogram(cafe.id);
     const bucket9 = hist.find((b) => b.halfStars === 9);
-    expect(bucket9!.count).toBeGreaterThanOrEqual(2);
+    expect(bucket9!.count).toBe(1);
 
     // Create custom list, add & remove item
     const createdList = createList({
@@ -216,6 +217,6 @@ describe('seeded catalog and core workflows', () => {
     expect(listLogs({ userId: reg.user!.id, viewerId: reg.user!.id, includePrivate: true }).length).toBe(0);
     deleteUserAccount(reg.user!.id);
     expect(getUserBySessionToken(reg.token)).toBeNull();
-    expect(listCuratedLists().length).toBe(4);
+    expect(listCuratedLists().length).toBe(0);
   });
 });

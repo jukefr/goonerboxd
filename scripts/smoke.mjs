@@ -75,7 +75,6 @@ try {
   await checkPage('/films', 'Film &amp; scene catalog');
   await checkPage('/films/cafe-flesh', 'Cafe Flesh');
   await checkPage('/lists', 'Curated lists');
-  await checkPage('/lists/golden-age-35mm-essentials', 'Golden Age 35mm Essentials');
   await checkPage('/people', 'Performers &amp; directors');
   await checkPage('/people/radley-metzger', 'Radley Metzger');
   await checkPage('/diary', 'Watch diary');
@@ -89,7 +88,7 @@ try {
   const sitemapXml = await sitemapRes.text();
   assert(
     'sitemap.xml lists core routes and films',
-    sitemapRes.status === 200 && sitemapXml.includes('/films/cafe-flesh') && sitemapXml.includes('/lists/golden-age-35mm-essentials'),
+    sitemapRes.status === 200 && sitemapXml.includes('/films/cafe-flesh') && sitemapXml.includes('/people/radley-metzger'),
     `status ${sitemapRes.status}`,
   );
 
@@ -97,7 +96,11 @@ try {
   assert('opengraph-image renders PNG', ogRes.status === 200 && (ogRes.headers.get('content-type') ?? '').includes('image/png'), `status ${ogRes.status}`);
 
   const health = await (await fetch(`${BASE}/api/health`)).json();
-  assert('health reports ok and seeded titles', health.ok === true && health.titles === 28, JSON.stringify(health));
+  assert(
+    'health reports ok with real titles and zero dummy users/reviews/lists',
+    health.ok === true && health.titles === 28 && health.members === 0 && health.logs === 0 && health.lists === 0,
+    JSON.stringify(health),
+  );
 
   // Full authenticated lifecycle
   const regRes = await fetch(`${BASE}/api/auth/register`, {

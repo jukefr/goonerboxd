@@ -21,7 +21,7 @@ bun install
 bun run dev
 ```
 
-Open `http://127.0.0.1:3000`. On first boot, the app creates `data/goonerboxd.db` and seeds 28 historical and contemporary titles, linked director and performer filmographies, curated lists, and sample archive logs.
+Open `http://127.0.0.1:3000`. On first boot, the app creates `data/goonerboxd.db` and seeds 28 historical and studio titles with linked director and performer filmographies, starting with zero dummy users, ratings, reviews, or lists.
 
 ## What it does
 

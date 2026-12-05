@@ -58,7 +58,7 @@ export default async function HomePage() {
 
           <HomeCatalogSwitcher
             tabs={[
-              { id: 'top', label: 'Highest rated', items: topRated },
+              { id: 'top', label: 'Catalog index', items: topRated },
               { id: 'seventies', label: '1970s Golden Age', items: goldenAge },
               { id: 'eighties', label: '1980s Cult & Noir', items: eighties },
               { id: 'modern', label: 'Recent & Indie', items: modernIndie },
@@ -76,11 +76,26 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="rows-list">
-            {recentReviews.map((log) => (
-              <ReviewCard key={log.id} log={log} showTitle canLike={Boolean(viewer)} />
-            ))}
-          </div>
+          {recentReviews.length === 0 ? (
+            <div className="panel">
+              <p className="lead">No reviews logged yet.</p>
+              <p className="muted">
+                Every rating and review on Goonerboxd comes from real members. Open any title in the catalog to write
+                the first entry.
+              </p>
+              <div className="inline-row">
+                <Link className="btn btn--quiet" href="/films">
+                  Pick a title to review
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="rows-list">
+              {recentReviews.map((log) => (
+                <ReviewCard key={log.id} log={log} showTitle canLike={Boolean(viewer)} />
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -93,34 +108,48 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="lists-grid">
-            {curatedLists.map((lst) => (
-              <article key={lst.id} className="list-entry">
-                <div className="stack-sm">
-                  <Link className="list-entry__title" href={`/lists/${lst.slug}`}>
-                    {lst.title}
-                  </Link>
-                  <p className="muted">{lst.description}</p>
-                </div>
+          {curatedLists.length === 0 ? (
+            <div className="panel">
+              <p className="lead">No public lists published yet.</p>
+              <p className="muted">
+                Start a ranked canon, studio guide, or private watch queue with a pseudonymous handle.
+              </p>
+              <div className="inline-row">
+                <Link className="btn btn--quiet" href="/lists">
+                  Create the first list
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="lists-grid">
+              {curatedLists.map((lst) => (
+                <article key={lst.id} className="list-entry">
+                  <div className="stack-sm">
+                    <Link className="list-entry__title" href={`/lists/${lst.slug}`}>
+                      {lst.title}
+                    </Link>
+                    <p className="muted">{lst.description}</p>
+                  </div>
 
-                <div className="list-entry__strip">
-                  {lst.previewTitles.map((p) => (
-                    <div key={p.id} className="list-entry__mini">
-                      <span className="muted num">{p.year}</span>
-                      <span className="list-entry__mini-name">{p.title}</span>
-                    </div>
-                  ))}
-                </div>
+                  <div className="list-entry__strip">
+                    {lst.previewTitles.map((p) => (
+                      <div key={p.id} className="list-entry__mini">
+                        <span className="muted num">{p.year}</span>
+                        <span className="list-entry__mini-name">{p.title}</span>
+                      </div>
+                    ))}
+                  </div>
 
-                <div className="list-entry__foot">
-                  <Link href={`/u/${lst.userHandle}`}>@{lst.userHandle}</Link>
-                  <span className="num">
-                    {lst.itemCount} {lst.itemCount === 1 ? 'title' : 'titles'}
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div className="list-entry__foot">
+                    <Link href={`/u/${lst.userHandle}`}>@{lst.userHandle}</Link>
+                    <span className="num">
+                      {lst.itemCount} {lst.itemCount === 1 ? 'title' : 'titles'}
+                    </span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

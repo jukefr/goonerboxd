@@ -12,7 +12,7 @@ import {
 } from './auth';
 import { slugify } from './metadata';
 import { dbFilePath } from './paths';
-import { SEED_CURATORS, SEED_LISTS, SEED_PEOPLE, SEED_REVIEWS, SEED_TITLES } from './seed-data';
+import { SEED_PEOPLE, SEED_TITLES } from './seed-data';
 import type {
   CatalogStats,
   ListDetail,
@@ -212,19 +212,7 @@ function migrate(db: DatabaseSync) {
   runOnce('2026_12_05_initial_catalog_seed', () => {
     const ts = '2026-10-01T12:00:00.000Z';
 
-    // Seed curator accounts with unguessable random hashes (archive-only accounts)
-    const insUser = db.prepare(
-      `INSERT OR IGNORE INTO users (id, handle, display_name, bio, password_hash, is_private, favorites_json, created_at)
-       VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
-    );
-    const curatorIdByHandle = new Map<string, string>();
-    for (const c of SEED_CURATORS) {
-      const lockedHash = hashPassphrase(crypto.randomBytes(24).toString('hex'));
-      insUser.run(c.id, c.handle, c.displayName, c.bio, lockedHash, '[]', ts);
-      curatorIdByHandle.set(c.handle, c.id);
-    }
-
-    // Seed people with bios
+    // Seed factual directors, performers, and historical/studio titles only (zero dummy users/reviews/lists)
     const insPerson = db.prepare(
       `INSERT OR IGNORE INTO people (id, slug, name, primary_role, era, bio, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -255,18 +243,16 @@ function migrate(db: DatabaseSync) {
       return pid;
     };
 
-    // Seed titles and link credits
     const insTitle = db.prepare(
       `INSERT OR IGNORE INTO titles (
         id, slug, title, year, format, runtime_min, studio, director, country, language,
         synopsis, awards, catalog_code, tags_json, performers_json, created_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
     );
     const insCredit = db.prepare(
       `INSERT OR IGNORE INTO title_credits (title_id, person_id, role) VALUES (?, ?, ?)`,
     );
 
-    const titleIdBySlug = new Map<string, string>();
     for (const t of SEED_TITLES) {
       const tid = makeId('ttl');
       insTitle.run(
@@ -285,12 +271,10 @@ function migrate(db: DatabaseSync) {
         t.catalogCode,
         JSON.stringify(t.tags),
         JSON.stringify(t.performers),
-        'usr_archivist',
         ts,
         ts,
       );
       const actual = db.prepare('SELECT id FROM titles WHERE slug = ?').get(t.slug) as { id: string };
-      titleIdBySlug.set(t.slug, actual.id);
 
       if (t.director) {
         const dirId = ensurePerson(t.director, 'director', t.year);
@@ -301,62 +285,12 @@ function migrate(db: DatabaseSync) {
         insCredit.run(actual.id, perfId, 'performer');
       }
     }
+  });
 
-    // Update curator favorite IDs now that titles exist
-    const updFav = db.prepare('UPDATE users SET favorites_json = ? WHERE id = ?');
-    for (const c of SEED_CURATORS) {
-      const favIds = c.favorites
-        .map((s) => titleIdBySlug.get(s))
-        .filter((x): x is string => Boolean(x));
-      updFav.run(JSON.stringify(favIds), c.id);
-    }
-
-    // Seed diary reviews & ratings
-    const insLog = db.prepare(
-      `INSERT INTO logs (
-        id, user_id, title_id, watched_on, rating, liked, rewatch, review_text, has_spoilers, tags_json, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-    for (const r of SEED_REVIEWS) {
-      const uid = curatorIdByHandle.get(r.userHandle);
-      const tid = titleIdBySlug.get(r.titleSlug);
-      if (!uid || !tid) continue;
-      const createdAt = `${r.watchedOn}T21:30:00.000Z`;
-      insLog.run(
-        makeId('log'),
-        uid,
-        tid,
-        r.watchedOn,
-        r.rating,
-        r.liked ? 1 : 0,
-        r.rewatch ? 1 : 0,
-        r.reviewText,
-        r.hasSpoilers ? 1 : 0,
-        JSON.stringify(r.tags),
-        createdAt,
-        createdAt,
-      );
-    }
-
-    // Seed editorial lists
-    const insList = db.prepare(
-      `INSERT OR IGNORE INTO lists (id, slug, user_id, title, description, is_ranked, is_public, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-    );
-    const insListItem = db.prepare(
-      `INSERT OR IGNORE INTO list_items (list_id, title_id, position, note) VALUES (?, ?, ?, ?)`,
-    );
-    for (const lst of SEED_LISTS) {
-      const uid = curatorIdByHandle.get(lst.userHandle);
-      if (!uid) continue;
-      const lid = makeId('lst');
-      insList.run(lid, lst.slug, uid, lst.title, lst.description, lst.isRanked ? 1 : 0, ts, ts);
-      const actual = db.prepare('SELECT id FROM lists WHERE slug = ?').get(lst.slug) as { id: string };
-      lst.items.forEach((item, idx) => {
-        const tid = titleIdBySlug.get(item.titleSlug);
-        if (tid) insListItem.run(actual.id, tid, idx + 1, item.note);
-      });
-    }
+  // Remove any previously seeded placeholder curator accounts, reviews, and starter lists on live DBs
+  runOnce('2026_12_05_purge_seed_fake_activity', () => {
+    db.prepare(`UPDATE titles SET created_by = NULL WHERE created_by IN ('usr_archivist', 'usr_celluloid', 'usr_midnight')`).run();
+    db.prepare(`DELETE FROM users WHERE id IN ('usr_archivist', 'usr_celluloid', 'usr_midnight')`).run();
   });
 }
 
